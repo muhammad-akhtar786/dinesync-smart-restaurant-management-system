@@ -57,7 +57,11 @@ apiClient.interceptors.response.use(
 
     // Only redirect to login if we're not already there and if it's not a login attempt
     if (error.response?.status === 401 && !originalRequest._retry) {
-      const isLoginRequest = originalRequest.url?.includes("/login") || originalRequest.url?.includes("/signup") || originalRequest.url?.includes("/refresh");
+      const isLoginRequest =
+        originalRequest.url?.includes("/login") ||
+        originalRequest.url?.includes("/signup") ||
+        originalRequest.url?.includes("/register") ||
+        originalRequest.url?.includes("/refresh");
       const isLoginPage = typeof window !== "undefined" && window.location.pathname === "/login";
 
       if (isLoginRequest || isLoginPage) {

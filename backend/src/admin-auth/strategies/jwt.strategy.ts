@@ -49,6 +49,20 @@ export class AdminJwtStrategy extends PassportStrategy(Strategy, 'admin-jwt') {
       throw new UnauthorizedException('Your account has been deleted.');
     }
 
+    if (user.status !== UserStatus.ACTIVE) {
+      throw new UnauthorizedException('Account is not active');
+    }
+
+    if (!user.isEmailVerified) {
+      throw new UnauthorizedException(
+        'Please verify your email before accessing this resource.',
+      );
+    }
+
+    if (!user.role) {
+      throw new UnauthorizedException('User role is not assigned');
+    }
+
     return {
       sub: payload.sub,
       userId: payload.sub,

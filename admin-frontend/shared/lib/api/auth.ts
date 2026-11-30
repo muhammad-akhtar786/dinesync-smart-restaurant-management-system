@@ -24,14 +24,27 @@ export interface AuthResponse {
   };
 }
 
+export interface SignupResponse {
+  message: string;
+  requiresEmailVerification: boolean;
+  user: {
+    id: string;
+    email: string;
+    fullName: string;
+    role: string;
+    restaurantId: string;
+    isEmailVerified: boolean;
+  };
+}
+
 export class AuthApi {
   async login(data: LoginRequest): Promise<AuthResponse> {
     const response = await apiClient.post("/admin-auth/login", data);
     return response.data;
   }
 
-  async signup(data: SignupRequest): Promise<AuthResponse> {
-    const response = await apiClient.post("/admin-auth/signup", data);
+  async signup(data: SignupRequest): Promise<SignupResponse> {
+    const response = await apiClient.post("/admin-auth/register", data);
     return response.data;
   }
 

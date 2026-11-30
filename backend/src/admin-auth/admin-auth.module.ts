@@ -16,6 +16,7 @@ import { AdminJwtStrategy } from './strategies/jwt.strategy';
 import { AdminGuard } from './guards/admin.guard';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { PermissionGuard } from './guards/permission.guard';
+import { SuperAdminGuard } from './guards/super-admin.guard';
 import { EmailModule } from '../email/email.module';
 
 @Module({
@@ -58,8 +59,9 @@ import { EmailModule } from '../email/email.module';
     AdminGuard,
     JwtAuthGuard,
     PermissionGuard,
+    SuperAdminGuard,
   ],
-  exports: [AdminGuard, JwtAuthGuard, PermissionGuard],
+  exports: [AdminGuard, JwtAuthGuard, PermissionGuard, SuperAdminGuard],
 })
 export class AdminAuthModule {}
 

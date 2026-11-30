@@ -3,7 +3,6 @@ import {
   IsEmail,
   MinLength,
   MaxLength,
-  IsOptional,
   Validate,
 } from 'class-validator';
 import { IsPasswordComplexConstraint } from '../../common/password-complexity.validator';
@@ -20,8 +19,4 @@ export class SignupDto {
 
   @IsString()
   fullName: string;
-
-  @IsString()
-  @IsOptional()
-  roleCode?: string; // ADMIN, WAITER, KITCHEN
 }

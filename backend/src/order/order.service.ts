@@ -27,16 +27,19 @@ export class OrderService {
     private readonly orderGateway: OrderGateway,
   ) {}
 
-  async create(createOrderDto: CreateOrderDto): Promise<Order> {
+  async create(
+    createOrderDto: CreateOrderDto,
+    fallbackRestaurantId?: string,
+  ): Promise<Order> {
     // Get table to find assigned waiter and restaurantId
     let assignedWaiterId: string | null = null;
-    let restaurantId: string | null = null;
+    let restaurantId: string | null = fallbackRestaurantId ?? null;
     if (createOrderDto.table_id) {
       const table = await this.tableRepository.findOne({
         where: { id: createOrderDto.table_id },
       });
       assignedWaiterId = table?.waiter_id || null;
-      restaurantId = table?.restaurantId || null;
+      restaurantId = table?.restaurantId || fallbackRestaurantId || null;
 
       this.logger.log(
         `[OrderService] Found table: ${JSON.stringify({
@@ -141,9 +144,17 @@ export class OrderService {
     });
   }
 
-  async findByCustomerId(customerId: string): Promise<Order[]> {
+  async findByCustomerId(
+    customerId: string,
+    restaurantId?: string,
+  ): Promise<Order[]> {
     return this.orderRepository.find({
-      where: { customer_id: customerId, isDeleted: false, isPaid: true },
+      where: {
+        customer_id: customerId,
+        isDeleted: false,
+        isPaid: true,
+        ...(restaurantId ? { restaurantId } : {}),
+      },
       order: { createdAt: 'DESC' },
     });
   }
@@ -303,29 +314,51 @@ export class OrderService {
     await this.orderRepository.save(order);
   }
 
-  async getOrderHistory(customerId: string): Promise<Order[]> {
+  async getOrderHistory(
+    customerId: string,
+    restaurantId?: string,
+  ): Promise<Order[]> {
     return this.orderRepository.find({
-      where: { customer_id: customerId, isPaid: true, isDeleted: false },
+      where: {
+        customer_id: customerId,
+        isPaid: true,
+        isDeleted: false,
+        ...(restaurantId ? { restaurantId } : {}),
+      },
       order: { paidAt: 'DESC' },
     });
   }
 
-  async getAllOrders(skip: number = 0, take: number = 10): Promise<Order[]> {
+  async getAllOrders(
+    skip: number = 0,
+    take: number = 10,
+    restaurantId?: string,
+  ): Promise<Order[]> {
     return this.orderRepository.find({
-      where: { isDeleted: false },
+      where: {
+        isDeleted: false,
+        ...(restaurantId ? { restaurantId } : {}),
+      },
       order: { createdAt: 'DESC' },
       skip,
       take,
     });
   }
 
-  async getTotalRevenue(): Promise<number> {
-    const result = (await this.orderRepository
+  async getTotalRevenue(restaurantId?: string): Promise<number> {
+    const queryBuilder = this.orderRepository
       .createQueryBuilder('order')
       .select('SUM(order.total)', 'total')
       .where('order.isDeleted = :isDeleted', { isDeleted: false })
-      .andWhere('order.isPaid = :isPaid', { isPaid: true })
-      .getRawOne()) as { total: string | null } | undefined;
+      .andWhere('order.isPaid = :isPaid', { isPaid: true });
+
+    if (restaurantId) {
+      queryBuilder.andWhere('order.restaurantId = :restaurantId', {
+        restaurantId,
+      });
+    }
+
+    const result = await queryBuilder.getRawOne<{ total: string | null }>();
 
     return parseFloat(result?.total || '0');
   }
@@ -685,4 +718,3 @@ export class OrderService {
     return updatedOrder;
   }
 }
-

@@ -7,6 +7,7 @@ import React, {
   useEffect,
   ReactNode,
 } from "react";
+import { isAxiosError } from "axios";
 import {
   authApi,
   LoginRequest,
@@ -81,7 +82,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Just return success, login page will show email verification message
       success("Account created! Please check your email to verify.");
     } catch (authError) {
-      showError("Signup failed. Please try again.");
+      const responseMessage = isAxiosError<{ message?: unknown }>(authError)
+        ? authError.response?.data?.message
+        : undefined;
+      const message = Array.isArray(responseMessage)
+        ? responseMessage.filter((item): item is string => typeof item === "string").join(". ")
+        : typeof responseMessage === "string"
+          ? responseMessage
+          : "Signup failed. Please try again.";
+      showError(message);
       throw authError;
     } finally {
       setIsLoading(false);
