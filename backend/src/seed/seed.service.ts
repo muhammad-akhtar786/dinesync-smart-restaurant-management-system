@@ -8,6 +8,7 @@ import { Users, UserStatus } from '../users/entities/user.schema';
 import { UserCredentials } from '../users/entities/user-credentials.schema';
 import { Table } from '../table/entities/table.entity';
 import { Order, OrderStatus } from '../order/entities/order.entity';
+import { QrService } from '../table/qr.service';
 
 @Injectable()
 export class SeedService implements OnApplicationBootstrap {
@@ -26,6 +27,7 @@ export class SeedService implements OnApplicationBootstrap {
     private tableRepository: Repository<Table>,
     @InjectRepository(Order)
     private orderRepository: Repository<Order>,
+    private readonly qrService: QrService,
   ) {}
 
   async onApplicationBootstrap() {
@@ -364,7 +366,7 @@ export class SeedService implements OnApplicationBootstrap {
       status: UserStatus.ACTIVE,
       isEmailVerified: true,
       emailVerifiedAt: new Date(),
-      restaurantId: 'system',
+      restaurantId: null,
     });
 
     await this.userRepository.save(superAdmin);
@@ -409,7 +411,7 @@ export class SeedService implements OnApplicationBootstrap {
     }
 
     // Create tables
-    const tables = [];
+    const tables: Table[] = [];
     for (let i = 1; i <= 10; i++) {
       const table = this.tableRepository.create({
         restaurantId: user.id,
@@ -417,13 +419,16 @@ export class SeedService implements OnApplicationBootstrap {
         capacity: i <= 4 ? 2 : i <= 8 ? 4 : 6,
         status: 'active',
         occupancyStatus: 'available',
-        qrToken: `QR-TABLE-${i}-${Date.now()}`,
-        qrTokenCreatedAt: new Date(),
       });
       tables.push(table);
     }
 
-    await this.tableRepository.save(tables);
+    const savedTables = await this.tableRepository.save(tables);
+    for (const table of savedTables) {
+      table.qrToken = this.qrService.generateToken(table.id, user.id);
+      table.qrTokenCreatedAt = new Date();
+    }
+    await this.tableRepository.save(savedTables);
     console.log(`✓ Seeded 10 tables for user ${user.email}`);
 
     // Create sample orders
@@ -433,8 +438,8 @@ export class SeedService implements OnApplicationBootstrap {
     // Order 1: Recent pending order (2 minutes ago)
     const order1 = this.orderRepository.create({
       orderId: `order-${Date.now()}-1`,
-      table_id: tables[0].id,
-      tableNumber: tables[0].tableNumber,
+      table_id: savedTables[0].id,
+      tableNumber: savedTables[0].tableNumber,
       guestName: 'Nguyễn Văn A',
       items: [
         {
@@ -465,8 +470,8 @@ export class SeedService implements OnApplicationBootstrap {
     // Order 2: Pending order (4 minutes ago)
     const order2 = this.orderRepository.create({
       orderId: `order-${Date.now()}-2`,
-      table_id: tables[1].id,
-      tableNumber: tables[1].tableNumber,
+      table_id: savedTables[1].id,
+      tableNumber: savedTables[1].tableNumber,
       guestName: 'Trần Thị B',
       items: [
         {
@@ -489,8 +494,8 @@ export class SeedService implements OnApplicationBootstrap {
     // Order 4: Accepted order
     const order4 = this.orderRepository.create({
       orderId: `order-${Date.now()}-4`,
-      table_id: tables[3].id,
-      tableNumber: tables[3].tableNumber,
+      table_id: savedTables[3].id,
+      tableNumber: savedTables[3].tableNumber,
       guestName: 'Phạm Thị D',
       items: [
         {
@@ -514,8 +519,8 @@ export class SeedService implements OnApplicationBootstrap {
     // Order 5: Completed order
     const order5 = this.orderRepository.create({
       orderId: `order-${Date.now()}-5`,
-      table_id: tables[4].id,
-      tableNumber: tables[4].tableNumber,
+      table_id: savedTables[4].id,
+      tableNumber: savedTables[4].tableNumber,
       guestName: 'Hoàng Văn E',
       items: [
         {

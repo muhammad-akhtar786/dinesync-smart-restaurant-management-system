@@ -9,10 +9,15 @@ class OrderWebSocketClient {
   /**
    * Connect to WebSocket server with optional restaurantId
    */
-  connect(restaurantId?: string): Promise<void> {
+  connect(_restaurantId?: string): Promise<void> {
     return new Promise((resolve, reject) => {
       try {
         this.socket = io(`${SOCKET_URL}/orders`, {
+          auth: {
+            token: sessionStorage.getItem("smart_restaurant_auth") || undefined,
+            tableToken:
+              sessionStorage.getItem("smart_restaurant_qr_token") || undefined,
+          },
           reconnection: true,
           reconnectionDelay: 1000,
           reconnectionDelayMax: 5000,

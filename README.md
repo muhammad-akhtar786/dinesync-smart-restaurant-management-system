@@ -9,7 +9,7 @@ The project is designed to support the main workflows of a modern restaurant: QR
 - `customer-frontend`: a Next.js app for guests to browse the menu, place orders, track order status, review items, and pay online.
 - `admin-frontend`: a Next.js dashboard for restaurant staff to manage tables, menu data, waiters, kitchen staff, reports, and role-based operations.
 - `backend`: a NestJS API with TypeORM, PostgreSQL, JWT auth, Google login support, email flows, Socket.IO updates, and VNPay integration.
-- `database`: legacy SQL bootstrap scripts; the active backend schema is defined by TypeORM entities.
+- `database`: PostgreSQL setup and migration verification guidance; the active backend schema is managed by TypeORM.
 
 ## Key Features
 

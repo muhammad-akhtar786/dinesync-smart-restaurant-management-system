@@ -14,6 +14,7 @@ type TableTokenPayload = jwt.JwtPayload & {
 export class QrService {
   private readonly jwtSecret: string;
   private readonly baseUrl: string;
+  private readonly tokenExpiresIn: string;
 
   constructor(private readonly configService: ConfigService) {
     const jwtSecret = this.configService.get<string>('JWT_SECRET');
@@ -22,6 +23,8 @@ export class QrService {
     }
 
     this.jwtSecret = jwtSecret;
+    this.tokenExpiresIn =
+      this.configService.get<string>('QR_TOKEN_EXPIRES_IN') || '30d';
     this.baseUrl =
       this.configService.get<string>('CUSTOMER_FRONTEND_URL') ||
       this.configService.get<string>('BASE_URL') ||
@@ -34,7 +37,7 @@ export class QrService {
   generateToken(
     tableId: string,
     restaurantId: string,
-    expiresIn?: string | number,
+    expiresIn: string | number = this.tokenExpiresIn,
   ): string {
     const payload = {
       tableId,
@@ -45,9 +48,7 @@ export class QrService {
     const options: jwt.SignOptions = {
       issuer: 'smart-restaurant',
       subject: 'table-qr-code',
-      ...(expiresIn && {
-        expiresIn: expiresIn as jwt.SignOptions['expiresIn'],
-      }),
+      expiresIn: expiresIn as jwt.SignOptions['expiresIn'],
     };
 
     return jwt.sign(payload, this.jwtSecret, options);
@@ -60,7 +61,19 @@ export class QrService {
     token: string,
   ): { tableId: string; restaurantId: string; timestamp: string } | null {
     try {
-      const decoded = jwt.verify(token, this.jwtSecret) as TableTokenPayload;
+      const decoded = jwt.verify(token, this.jwtSecret, {
+        issuer: 'smart-restaurant',
+        subject: 'table-qr-code',
+      }) as TableTokenPayload;
+      if (
+        typeof decoded.exp !== 'number' ||
+        typeof decoded.tableId !== 'string' ||
+        typeof decoded.restaurantId !== 'string' ||
+        typeof decoded.timestamp !== 'string'
+      ) {
+        return null;
+      }
+
       return {
         tableId: decoded.tableId,
         restaurantId: decoded.restaurantId,

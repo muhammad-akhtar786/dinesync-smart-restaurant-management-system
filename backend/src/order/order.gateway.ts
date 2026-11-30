@@ -1,13 +1,58 @@
 import {
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import {
+  OnGatewayConnection,
+  OnGatewayDisconnect,
   WebSocketGateway,
   WebSocketServer,
   SubscribeMessage,
-  OnGatewayConnection,
-  OnGatewayDisconnect,
 } from '@nestjs/websockets';
-import { Server, Socket } from 'socket.io';
-import { Injectable, Logger } from '@nestjs/common';
-import { Order } from '../order/entities/order.entity';
+import { InjectRepository } from '@nestjs/typeorm';
+import jwt, { JwtPayload } from 'jsonwebtoken';
+import { Namespace, Socket } from 'socket.io';
+import { Repository } from 'typeorm';
+import { Customer } from '../customer-auth/entities/customer.schema';
+import { TableService } from '../table/table.service';
+import { UserStatus, Users } from '../users/entities/user.schema';
+import { Order } from './entities/order.entity';
+import { OrderService } from './order.service';
+
+type SocketAuth =
+  | {
+      type: 'staff';
+      userId: string;
+      role: string;
+      restaurantId: string | null;
+      tableSession?: {
+        tableId: string;
+        restaurantId: string;
+      };
+    }
+  | {
+      type: 'customer';
+      userId: string;
+      tableSession?: {
+        tableId: string;
+        restaurantId: string;
+      };
+    }
+  | {
+      type: 'guest';
+      tableSession: {
+        tableId: string;
+        restaurantId: string;
+      };
+    };
+
+type AuthenticatedSocket = Socket & {
+  data: Socket['data'] & { orderAuth?: SocketAuth };
+};
 
 @Injectable()
 @WebSocketGateway({
@@ -18,126 +63,277 @@ import { Order } from '../order/entities/order.entity';
 })
 export class OrderGateway implements OnGatewayConnection, OnGatewayDisconnect {
   private readonly logger = new Logger(OrderGateway.name);
+  private readonly jwtSecret: string;
 
   @WebSocketServer()
-  server: Server;
+  server: Namespace;
 
-  private orderSubscriptions = new Map<string, Set<string>>(); // orderId -> Set of socketIds
+  private orderSubscriptions = new Map<string, Set<string>>();
 
-  handleConnection(client: Socket) {
-    this.logger.log(`[OrderGateway] Client connected: ${client.id}`);
+  constructor(
+    @InjectRepository(Users)
+    private readonly userRepository: Repository<Users>,
+    @InjectRepository(Customer)
+    private readonly customerRepository: Repository<Customer>,
+    private readonly orderService: OrderService,
+    private readonly tableService: TableService,
+    configService: ConfigService,
+  ) {
+    const jwtSecret = configService.get<string>('JWT_SECRET');
+    if (!jwtSecret) {
+      throw new Error('JWT_SECRET is required');
+    }
+    this.jwtSecret = jwtSecret;
   }
 
-  handleDisconnect(client: Socket) {
-    this.logger.log(`[OrderGateway] Client disconnected: ${client.id}`);
-
-    // Remove client from all subscriptions
-    this.orderSubscriptions.forEach((sockets) => {
-      sockets.delete(client.id);
+  afterInit(namespace: Namespace): void {
+    namespace.use((client, next) => {
+      void this.authenticateSocket(client as AuthenticatedSocket)
+        .then((auth) => {
+          (client as AuthenticatedSocket).data.orderAuth = auth;
+          next();
+        })
+        .catch((error: unknown) => {
+          if (error instanceof UnauthorizedException) {
+            this.logger.warn(
+              `Rejected unauthenticated order socket ${client.id}`,
+            );
+          } else {
+            this.logger.error(
+              `Order socket authentication failed for ${client.id}`,
+              error instanceof Error ? error.stack : undefined,
+            );
+          }
+          next(new Error('Authentication required'));
+        });
     });
   }
 
-  /**
-   * Join restaurant room for receiving broadcasts
-   * Event: join-restaurant
-   * Data: { restaurantId: string }
-   */
-  @SubscribeMessage('join-restaurant')
-  handleJoinRestaurant(client: Socket, data: { restaurantId: string }): void {
-    const { restaurantId } = data;
-
-    if (!restaurantId) {
-      this.logger.warn(
-        `[OrderGateway] Client ${client.id} tried to join restaurant without restaurantId`,
-      );
-      client.emit('error', { message: 'restaurantId is required' });
-      return;
-    }
-
-    const restaurantRoomName = `restaurant-${restaurantId}`;
-    void client.join(restaurantRoomName);
-    this.logger.log(
-      `[OrderGateway] ✅ Client ${client.id} joined restaurant room: ${restaurantRoomName}`,
-    );
-
-    // Confirm join
-    client.emit('joined-restaurant', { restaurantId });
+  handleConnection(client: Socket): void {
+    this.logger.log(`[OrderGateway] Client connected: ${client.id}`);
   }
 
-  /**
-   * Subscribe to order updates
-   * Event: subscribe
-   * Data: { orderId: string }
-   */
-  @SubscribeMessage('subscribe')
-  handleSubscribe(client: Socket, data: { orderId: string }): void {
-    const { orderId } = data;
+  handleDisconnect(client: Socket): void {
+    this.logger.log(`[OrderGateway] Client disconnected: ${client.id}`);
 
-    if (!orderId) {
-      client.emit('error', { message: 'orderId is required' });
-      return;
-    }
-
-    // Join room for this order
-    const roomName = `order-${orderId}`;
-    void client.join(roomName);
-
-    // Track subscription
-    if (!this.orderSubscriptions.has(orderId)) {
-      this.orderSubscriptions.set(orderId, new Set());
-    }
-    this.orderSubscriptions.get(orderId)?.add(client.id);
-
-    this.logger.log(`[OrderGateway] Client ${client.id} subscribed to ${roomName}`);
-
-    // Confirm subscription
-    client.emit('subscribed', { orderId });
-  }
-
-  /**
-   * Unsubscribe from order updates
-   * Event: unsubscribe
-   * Data: { orderId: string }
-   */
-  @SubscribeMessage('unsubscribe')
-  handleUnsubscribe(client: Socket, data: { orderId: string }): void {
-    const { orderId } = data;
-
-    if (!orderId) return;
-
-    const roomName = `order-${orderId}`;
-    void client.leave(roomName);
-
-    // Remove subscription
-    const sockets = this.orderSubscriptions.get(orderId);
-    if (sockets) {
+    this.orderSubscriptions.forEach((sockets, orderId) => {
       sockets.delete(client.id);
       if (sockets.size === 0) {
         this.orderSubscriptions.delete(orderId);
       }
+    });
+  }
+
+  @SubscribeMessage('join-restaurant')
+  async handleJoinRestaurant(
+    client: AuthenticatedSocket,
+    data: { restaurantId?: unknown } = {},
+  ): Promise<void> {
+    const auth = client.data.orderAuth;
+    if (
+      auth?.type !== 'staff' ||
+      !auth.restaurantId ||
+      data.restaurantId !== auth.restaurantId
+    ) {
+      client.emit('error', { message: 'Access denied' });
+      return;
     }
 
+    const roomName = `restaurant-${auth.restaurantId}`;
+    await client.join(roomName);
     this.logger.log(
-      `[OrderGateway] Client ${client.id} unsubscribed from ${roomName}`,
+      `[OrderGateway] Client ${client.id} joined restaurant room ${roomName}`,
+    );
+    client.emit('joined-restaurant', { restaurantId: auth.restaurantId });
+  }
+
+  @SubscribeMessage('subscribe')
+  async handleSubscribe(
+    client: AuthenticatedSocket,
+    data: { orderId?: unknown } = {},
+  ): Promise<void> {
+    const orderId =
+      typeof data.orderId === 'string' ? data.orderId.trim() : '';
+    const auth = client.data.orderAuth;
+
+    if (!orderId || !auth) {
+      client.emit('error', { message: 'Access denied' });
+      return;
+    }
+
+    try {
+      const order = await this.orderService.findByOrderId(orderId);
+      if (!this.canAccessOrder(auth, order)) {
+        client.emit('error', { message: 'Access denied' });
+        return;
+      }
+
+      await client.join(`order-${orderId}`);
+      const sockets = this.orderSubscriptions.get(orderId) ?? new Set<string>();
+      sockets.add(client.id);
+      this.orderSubscriptions.set(orderId, sockets);
+      client.emit('subscribed', { orderId });
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        this.logger.warn(
+          `Order subscription denied for socket ${client.id}`,
+        );
+      } else {
+        this.logger.error(
+          `Order subscription failed for socket ${client.id}`,
+          error instanceof Error ? error.stack : undefined,
+        );
+      }
+      client.emit('error', { message: 'Order is unavailable' });
+    }
+  }
+
+  @SubscribeMessage('unsubscribe')
+  async handleUnsubscribe(
+    client: AuthenticatedSocket,
+    data: { orderId?: unknown } = {},
+  ): Promise<void> {
+    const orderId =
+      typeof data.orderId === 'string' ? data.orderId.trim() : '';
+    if (!orderId) {
+      return;
+    }
+
+    await client.leave(`order-${orderId}`);
+    const sockets = this.orderSubscriptions.get(orderId);
+    sockets?.delete(client.id);
+    if (sockets?.size === 0) {
+      this.orderSubscriptions.delete(orderId);
+    }
+  }
+
+  private async authenticateSocket(
+    client: AuthenticatedSocket,
+  ): Promise<SocketAuth> {
+    const handshakeAuth = client.handshake.auth as
+      | Record<string, unknown>
+      | undefined;
+    const bearerHeader = client.handshake.headers.authorization;
+    const bearerToken =
+      typeof bearerHeader === 'string' && bearerHeader.startsWith('Bearer ')
+        ? bearerHeader.slice(7)
+        : undefined;
+    const accessToken =
+      typeof handshakeAuth?.token === 'string'
+        ? handshakeAuth.token
+        : bearerToken;
+    const tableToken =
+      typeof handshakeAuth?.tableToken === 'string'
+        ? handshakeAuth.tableToken
+        : undefined;
+
+    let auth: SocketAuth | undefined;
+    if (accessToken) {
+      auth = await this.authenticateBearerToken(accessToken);
+    }
+
+    if (tableToken) {
+      const table = await this.tableService.verifyQrToken(tableToken);
+      if (!table || table.status !== 'active') {
+        throw new UnauthorizedException('Invalid table session');
+      }
+      const tableSession = {
+        tableId: table.id,
+        restaurantId: table.restaurantId,
+      };
+
+      if (auth?.type === 'staff' || auth?.type === 'customer') {
+        auth.tableSession = tableSession;
+      } else {
+        auth = { type: 'guest', tableSession };
+      }
+    }
+
+    if (!auth) {
+      throw new UnauthorizedException('Authentication required');
+    }
+
+    return auth;
+  }
+
+  private async authenticateBearerToken(token: string): Promise<SocketAuth> {
+    let payload: JwtPayload;
+    try {
+      const decoded = jwt.verify(token, this.jwtSecret, {
+        algorithms: ['HS256'],
+      });
+      if (typeof decoded === 'string' || !decoded.sub) {
+        throw new UnauthorizedException('Invalid authentication token');
+      }
+      payload = decoded;
+    } catch {
+      throw new UnauthorizedException('Invalid authentication token');
+    }
+
+    if (String(payload.role).toLowerCase() === 'customer') {
+      const customer = await this.customerRepository.findOne({
+        where: { id: payload.sub },
+      });
+      if (!customer) {
+        throw new UnauthorizedException('Invalid authentication token');
+      }
+      return {
+        type: 'customer',
+        userId: customer.id,
+      };
+    }
+
+    const user = await this.userRepository.findOne({
+      where: { id: payload.sub },
+      relations: ['role'],
+    });
+    if (
+      !user ||
+      user.status !== UserStatus.ACTIVE ||
+      !user.isEmailVerified ||
+      !user.role ||
+      user.role.code !== payload.role
+    ) {
+      throw new UnauthorizedException('Invalid authentication token');
+    }
+
+    return {
+      type: 'staff',
+      userId: user.id,
+      role: user.role.code,
+      restaurantId: user.restaurantId,
+    };
+  }
+
+  private canAccessOrder(auth: SocketAuth, order: Order): boolean {
+    if (auth.type === 'staff') {
+      if (auth.role === 'SUPER_ADMIN') {
+        return true;
+      }
+      return Boolean(
+        auth.restaurantId && order.restaurantId === auth.restaurantId,
+      );
+    }
+
+    if (auth.type === 'customer') {
+      return (
+        order.customer_id === auth.userId ||
+        (order.customer_id === null &&
+          auth.tableSession?.tableId === order.table_id)
+      );
+    }
+
+    return (
+      order.customer_id === null &&
+      order.table_id === auth.tableSession.tableId
     );
   }
 
-  /**
-   * Emit order status update to all subscribers
-   * Called from OrderService when order status changes
-   */
   broadcastOrderUpdate(orderId: string, order: Order): void {
     const rooms = [`order-${orderId}`];
     if (order.restaurantId) {
       rooms.push(`restaurant-${order.restaurantId}`);
     }
-
-    this.logger.log(`[OrderGateway] Broadcasting order update for ${orderId}:`, {
-      status: order.status,
-      subscribers: this.orderSubscriptions.get(orderId)?.size || 0,
-      restaurantId: order.restaurantId,
-    });
-
     this.server.to(rooms).emit('order:updated', {
       orderId,
       order,
@@ -145,17 +341,11 @@ export class OrderGateway implements OnGatewayConnection, OnGatewayDisconnect {
     });
   }
 
-  /**
-   * Emit order accepted event
-   */
   broadcastOrderAccepted(orderId: string, order: Order): void {
     const rooms = [`order-${orderId}`];
     if (order.restaurantId) {
       rooms.push(`restaurant-${order.restaurantId}`);
     }
-
-    this.logger.log(`[OrderGateway] Broadcasting order accepted for ${orderId}`);
-
     this.server.to(rooms).emit('order:accepted', {
       orderId,
       order,
@@ -165,17 +355,15 @@ export class OrderGateway implements OnGatewayConnection, OnGatewayDisconnect {
     });
   }
 
-  /**
-   * Emit order rejected event
-   */
-  broadcastOrderRejected(orderId: string, order: Order, reason: string): void {
+  broadcastOrderRejected(
+    orderId: string,
+    order: Order,
+    reason: string,
+  ): void {
     const rooms = [`order-${orderId}`];
     if (order.restaurantId) {
       rooms.push(`restaurant-${order.restaurantId}`);
     }
-
-    this.logger.log(`[OrderGateway] Broadcasting order rejected for ${orderId}`);
-
     this.server.to(rooms).emit('order:rejected', {
       orderId,
       order,
@@ -184,9 +372,6 @@ export class OrderGateway implements OnGatewayConnection, OnGatewayDisconnect {
     });
   }
 
-  /**
-   * Emit order status progression
-   */
   broadcastStatusProgression(
     orderId: string,
     order: Order,
@@ -195,7 +380,6 @@ export class OrderGateway implements OnGatewayConnection, OnGatewayDisconnect {
   ): void {
     const roomName = `order-${orderId}`;
     const restaurantRoomName = `restaurant-${order.restaurantId}`;
-
     const progressMap: Record<string, number> = {
       pending_acceptance: 0,
       accepted: 25,
@@ -204,15 +388,7 @@ export class OrderGateway implements OnGatewayConnection, OnGatewayDisconnect {
       ready: 100,
       completed: 100,
     };
-
     const progress = progressMap[newStatus] ?? 0;
-
-    this.logger.log(
-      `[OrderGateway] Broadcasting status progression for ${orderId}: ${previousStatus} -> ${newStatus} (${progress}%)`,
-    );
-
-    // Broadcast to both rooms (order-specific and restaurant-wide)
-    // Using an array of rooms ensures clients in both only get one emission
     const targetRooms = [roomName];
     if (order.restaurantId) {
       targetRooms.push(restaurantRoomName);
@@ -227,7 +403,6 @@ export class OrderGateway implements OnGatewayConnection, OnGatewayDisconnect {
       timestamp: new Date().toISOString(),
     });
 
-    // If order just moved to RECEIVED status, notify kitchen in this restaurant only
     if (newStatus === 'received' && order.restaurantId) {
       this.server.to(restaurantRoomName).emit('kitchen:neworder', {
         orderId,
@@ -237,32 +412,17 @@ export class OrderGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
   }
 
-  /**
-   * Emit new order created event to waiters in specific restaurant
-   */
   broadcastNewOrder(order: Order): void {
-    this.logger.log(`[OrderGateway] Broadcasting new order: ${order.orderId}`);
-    this.logger.log(`[OrderGateway] Order details:`, {
-      orderId: order.orderId,
-      restaurantId: order.restaurantId,
-      tableId: order.table_id,
-      tableNumber: order.tableNumber,
-    });
-
-    // Only broadcast to clients in this restaurant's room
     if (order.restaurantId) {
-      const restaurantRoomName = `restaurant-${order.restaurantId}`;
-      this.logger.log(`[OrderGateway] Broadcasting to room: ${restaurantRoomName}`);
-      this.server.to(restaurantRoomName).emit('order:created', {
+      this.server.to(`restaurant-${order.restaurantId}`).emit('order:created', {
         orderId: order.orderId,
         order,
         timestamp: new Date().toISOString(),
       });
     } else {
       this.logger.warn(
-        `[OrderGateway] ⚠️  Order ${order.orderId} has NO restaurantId - broadcast SKIPPED!`,
+        `[OrderGateway] Order ${order.orderId} has no restaurant ID; broadcast skipped`,
       );
     }
   }
 }
-

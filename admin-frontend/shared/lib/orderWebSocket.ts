@@ -26,6 +26,9 @@ class OrderWebSocketClient {
         }
 
         this.socket = io(`${SOCKET_URL}/orders`, {
+          auth: {
+            token: localStorage.getItem("authToken") || undefined,
+          },
           reconnection: true,
           reconnectionDelay: 1000,
           reconnectionDelayMax: 5000,

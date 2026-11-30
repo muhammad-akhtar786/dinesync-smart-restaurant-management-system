@@ -41,6 +41,7 @@ export class ReportsService {
   }
 
   async getRevenueReport(
+    restaurantId: string,
     timeRange: 'daily' | 'weekly' | 'monthly',
     startDate?: string,
     endDate?: string,
@@ -49,11 +50,17 @@ export class ReportsService {
 
     const orders = await this.orderRepository.find({
       where: [
-        { isPaid: true, createdAt: Between(start, end), isDeleted: false },
+        {
+          isPaid: true,
+          createdAt: Between(start, end),
+          isDeleted: false,
+          restaurantId,
+        },
         {
           status: OrderStatus.COMPLETED,
           createdAt: Between(start, end),
           isDeleted: false,
+          restaurantId,
         },
       ],
       select: ['createdAt', 'total', 'finalTotal'],
@@ -68,6 +75,7 @@ export class ReportsService {
   }
 
   async getTopMenuItems(
+    restaurantId: string,
     timeRange: 'daily' | 'weekly' | 'monthly',
     limit: number = 5,
     startDate?: string,
@@ -78,11 +86,17 @@ export class ReportsService {
     const orders = await this.orderRepository.find({
       select: ['items'],
       where: [
-        { isPaid: true, createdAt: Between(start, end), isDeleted: false },
+        {
+          isPaid: true,
+          createdAt: Between(start, end),
+          isDeleted: false,
+          restaurantId,
+        },
         {
           status: OrderStatus.COMPLETED,
           createdAt: Between(start, end),
           isDeleted: false,
+          restaurantId,
         },
       ],
     });
@@ -135,7 +149,11 @@ export class ReportsService {
     return topItems;
   }
 
-  async getPeakHours(startDate?: string, endDate?: string) {
+  async getPeakHours(
+    restaurantId: string,
+    startDate?: string,
+    endDate?: string,
+  ) {
     const { start, end } = this.getDateRange('daily', startDate, endDate);
 
     const orders = await this.orderRepository.find({
@@ -143,6 +161,7 @@ export class ReportsService {
         createdAt: Between(start, end),
         status: Not(In([OrderStatus.CANCELLED, OrderStatus.REJECTED])),
         isDeleted: false,
+        restaurantId,
       },
     });
 
@@ -169,6 +188,7 @@ export class ReportsService {
   }
 
   async getReportStats(
+    restaurantId: string,
     timeRange: 'daily' | 'weekly' | 'monthly',
     startDate?: string,
     endDate?: string,
@@ -178,11 +198,17 @@ export class ReportsService {
     const orders = await this.orderRepository.find({
       select: ['total', 'finalTotal', 'id'],
       where: [
-        { isPaid: true, createdAt: Between(start, end), isDeleted: false },
+        {
+          isPaid: true,
+          createdAt: Between(start, end),
+          isDeleted: false,
+          restaurantId,
+        },
         {
           status: OrderStatus.COMPLETED,
           createdAt: Between(start, end),
           isDeleted: false,
+          restaurantId,
         },
       ],
     });
@@ -199,6 +225,7 @@ export class ReportsService {
 
     // Get top selling item
     const topItems = await this.getTopMenuItems(
+      restaurantId,
       timeRange,
       1,
       startDate,

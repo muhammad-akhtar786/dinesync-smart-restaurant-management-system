@@ -14,10 +14,19 @@ import { VNPayController } from './vnpay.controller';
 import { OrderGateway } from './order.gateway';
 import { OrderAuthGuard } from './guards/order-auth.guard';
 import { OrderOwnershipGuard } from './guards/order-ownership.guard';
+import { Users } from '../users/entities/user.schema';
+import { Customer } from '../customer-auth/entities/customer.schema';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Order, Table, MenuItem, AdminAuditLog]),
+    TypeOrmModule.forFeature([
+      Order,
+      Table,
+      MenuItem,
+      AdminAuditLog,
+      Users,
+      Customer,
+    ]),
     TableModule,
     AdminAuthModule,
     CustomerAuthModule,
