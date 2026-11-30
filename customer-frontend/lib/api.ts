@@ -358,70 +358,118 @@ export const reviewApi = {
       body: JSON.stringify(data),
     }),
 };
+function getOrderAuthHeaders(
+  authToken?: string,
+  tableToken?: string,
+): Record<string, string> {
+  const headers: Record<string, string> = {};
+  const resolvedAuthToken =
+    authToken ??
+    (typeof window !== "undefined"
+      ? sessionStorage.getItem("smart_restaurant_auth") || undefined
+      : undefined);
+  const resolvedTableToken =
+    tableToken ??
+    (typeof window !== "undefined"
+      ? sessionStorage.getItem("smart_restaurant_qr_token") || undefined
+      : undefined);
+
+  if (resolvedAuthToken) {
+    headers.Authorization = `Bearer ${resolvedAuthToken}`;
+  }
+  if (resolvedTableToken) {
+    headers["X-Table-Token"] = resolvedTableToken;
+  }
+  return headers;
+}
+
 // Order API
 export const orderApi = {
-  createOrder: (data: any) =>
+  createOrder: (data: any, authToken?: string, tableToken?: string) =>
     apiRequest("/api/orders", {
       method: "POST",
+      headers: getOrderAuthHeaders(authToken, tableToken),
       body: JSON.stringify(data),
     }),
 
-  getOrderByOrderId: (orderId: string) =>
+  getOrderByOrderId: (
+    orderId: string,
+    authToken?: string,
+    tableToken?: string,
+  ) =>
     apiRequest(`/api/orders/by-orderId/${orderId}`, {
       method: "GET",
+      headers: getOrderAuthHeaders(authToken, tableToken),
     }),
 
-  getOrderById: (id: number) =>
+  getOrderById: (id: number, authToken?: string, tableToken?: string) =>
     apiRequest(`/api/orders/${id}`, {
       method: "GET",
+      headers: getOrderAuthHeaders(authToken, tableToken),
     }),
 
-  updateOrder: (id: number, data: any) =>
+  updateOrder: (
+    id: number,
+    data: any,
+    authToken?: string,
+    tableToken?: string,
+  ) =>
     apiRequest(`/api/orders/${id}`, {
       method: "PUT",
+      headers: getOrderAuthHeaders(authToken, tableToken),
       body: JSON.stringify(data),
     }),
 
-  updateOrderByOrderId: (orderId: string, data: any) =>
+  updateOrderByOrderId: (
+    orderId: string,
+    data: any,
+    authToken?: string,
+    tableToken?: string,
+  ) =>
     apiRequest(`/api/orders/by-orderId/${orderId}`, {
       method: "PUT",
+      headers: getOrderAuthHeaders(authToken, tableToken),
       body: JSON.stringify(data),
     }),
 
-  markAsPaid: (orderId: string, paymentData: any) =>
+  markAsPaid: (
+    orderId: string,
+    paymentData: any,
+    authToken?: string,
+    tableToken?: string,
+  ) =>
     apiRequest(`/api/orders/by-orderId/${orderId}/mark-paid`, {
       method: "PUT",
+      headers: getOrderAuthHeaders(authToken, tableToken),
       body: JSON.stringify(paymentData),
     }),
 
-  requestBill: (orderId: string) =>
+  requestBill: (orderId: string, authToken?: string, tableToken?: string) =>
     apiRequest(`/api/orders/by-orderId/${orderId}/request-bill`, {
       method: "PUT",
+      headers: getOrderAuthHeaders(authToken, tableToken),
     }),
 
   getOrderHistory: (customerId: string, authToken?: string) =>
     apiRequest(`/api/orders/history/${customerId}`, {
       method: "GET",
-      headers: authToken
-        ? {
-            Authorization: `Bearer ${authToken}`,
-          }
-        : {},
+      headers: getOrderAuthHeaders(authToken),
     }),
 
-  getOrdersByTable: (tableId: string) =>
+  getOrdersByTable: (
+    tableId: string,
+    authToken?: string,
+    tableToken?: string,
+  ) =>
     apiRequest(`/api/orders/table/${tableId}`, {
       method: "GET",
+      headers: getOrderAuthHeaders(authToken, tableToken),
     }),
 
   getOrdersByCustomer: (customerId: string, authToken?: string) =>
     apiRequest(`/api/orders/customer/${customerId}`, {
       method: "GET",
-      headers: authToken
-        ? {
-            Authorization: `Bearer ${authToken}`,
-          }
-        : {},
+      headers: getOrderAuthHeaders(authToken),
     }),
 };
 

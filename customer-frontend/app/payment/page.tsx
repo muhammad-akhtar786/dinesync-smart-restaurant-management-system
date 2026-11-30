@@ -11,9 +11,9 @@ import BottomNav from "@/components/BottomNav";
 function PaymentContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { isAuthenticated } = useApp();
+  const { isAuthenticated, authToken, token } = useApp();
 
-  const currentToken = searchParams.get("token") || "";
+  const currentToken = searchParams.get("token") || token || "";
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(false);
@@ -79,7 +79,11 @@ function PaymentContent() {
       await Promise.all(
         orders.map((order) => {
           const orderId = order.orderId || String(order.id);
-          return orderApi.requestBill(orderId);
+          return orderApi.requestBill(
+            orderId,
+            authToken || undefined,
+            currentToken || undefined,
+          );
         }),
       );
       setBillRequested(true);
@@ -174,7 +178,12 @@ function PaymentContent() {
             };
             sessionStorage.setItem(orderKey, JSON.stringify(updatedOrder));
 
-            return orderApi.markAsPaid(orderId, perOrderPaymentData);
+            return orderApi.markAsPaid(
+              orderId,
+              perOrderPaymentData,
+              authToken || undefined,
+              currentToken || undefined,
+            );
           }),
         );
         console.log("All orders marked as paid in database");

@@ -1,6 +1,7 @@
 import {
   Injectable,
   BadRequestException,
+  ForbiddenException,
   UnauthorizedException,
   NotFoundException,
   Logger,
@@ -24,6 +25,7 @@ import {
   AdminAuditStatus,
 } from './entities/admin-audit-log.schema';
 import { SignupDto } from './dto/sign-up.dto';
+import { RestaurantSignupDto } from './dto/restaurant-sign-up.dto';
 import { LoginDto } from './dto/login.dto';
 import { EmailService } from '../email/email.service';
 
@@ -62,15 +64,26 @@ export class AdminAuthService {
     private configService: ConfigService,
   ) {}
 
-  async signup(dto: SignupDto & { fullName: string; roleCode?: string }) {
+  async signup(dto: SignupDto) {
+    const rawDto = dto as unknown as { roleCode?: unknown; role?: unknown };
+    if (
+      (Object.prototype.hasOwnProperty.call(dto, 'roleCode') &&
+        rawDto.roleCode !== undefined) ||
+      (Object.prototype.hasOwnProperty.call(dto, 'role') &&
+        rawDto.role !== undefined)
+    ) {
+      throw new ForbiddenException(
+        'Role assignment during signup is not permitted',
+      );
+    }
+
     const exists = await this.userRepo.findOne({
       where: { email: dto.email },
     });
     if (exists) throw new BadRequestException('Email already exists');
 
-    // Get role (default to ADMIN for signup)
-    const roleCode = dto.roleCode || 'ADMIN';
-    const role = await this.roleRepo.findOne({ where: { code: roleCode } });
+    // Always assign the ADMIN role; privileged SUPER_ADMIN assignment via signup is forbidden
+    const role = await this.roleRepo.findOne({ where: { code: 'ADMIN' } });
     if (!role) throw new BadRequestException('Invalid role');
 
     // Create user and credentials in transaction
@@ -79,10 +92,7 @@ export class AdminAuthService {
     await queryRunner.startTransaction();
 
     try {
-      // Generate unique restaurantId based on email and timestamp
-      const timestamp = Date.now().toString(36);
-      const random = Math.random().toString(36).substr(2, 5);
-      const restaurantId = `rest_${timestamp}_${random}`;
+      const restaurantId = crypto.randomUUID();
 
       // Create user
       const user = this.userRepo.create({
@@ -133,11 +143,11 @@ export class AdminAuthService {
           ),
         );
 
-      // Generate tokens
-      const tokens = await this.generateTokens(user, role);
-
+      // Do not issue tokens before email verification
       return {
-        ...tokens,
+        message:
+          'Account created successfully. Please check your email to verify your account.',
+        requiresEmailVerification: true,
         user: {
           id: user.id,
           email: user.email,
@@ -153,6 +163,14 @@ export class AdminAuthService {
     } finally {
       await queryRunner.release();
     }
+  }
+
+  async registerRestaurant(dto: RestaurantSignupDto) {
+    return this.signup({
+      email: dto.email,
+      password: dto.password,
+      fullName: dto.restaurantName,
+    });
   }
 
   async login(
@@ -264,6 +282,20 @@ export class AdminAuthService {
 
     if (!storedToken || !storedToken.isValid()) {
       throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    if (!storedToken.user || !storedToken.user.role) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    if (storedToken.user.status !== UserStatus.ACTIVE) {
+      throw new UnauthorizedException('Account is not active');
+    }
+
+    if (!storedToken.user.isEmailVerified) {
+      throw new UnauthorizedException(
+        'Please verify your email before logging in. Check your inbox or request a new verification link.',
+      );
     }
 
     // Revoke the old token

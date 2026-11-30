@@ -6,8 +6,8 @@ import { TablesApi, tablesApi } from "./tables";
 import { MenuApi, menuApi } from "./menu";
 import { AuthApi, authApi } from "./auth";
 import { superAdminApi } from "./super-admin";
-import type { LoginRequest, SignupRequest, AuthResponse } from "./auth";
+import type { LoginRequest, SignupRequest, AuthResponse, SignupResponse } from "./auth";
 
 // Export route-based APIs
 export { TablesApi, tablesApi, MenuApi, menuApi, AuthApi, authApi, superAdminApi };
-export type { LoginRequest, SignupRequest, AuthResponse };
+export type { LoginRequest, SignupRequest, AuthResponse, SignupResponse };

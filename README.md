@@ -116,6 +116,10 @@ Start the backend:
 yarn workspace backend start:dev
 ```
 
+On the first development startup, the backend seeds the built-in roles and
+permissions needed for restaurant registration. It does not create a default
+super-admin account.
+
 Start the admin frontend on port `3000`:
 
 ```bash

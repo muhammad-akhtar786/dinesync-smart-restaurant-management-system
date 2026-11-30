@@ -15,12 +15,14 @@ import { ConfigService } from '@nestjs/config';
 import type { CookieOptions, Request, Response } from 'express';
 import { AdminAuthService } from './admin-auth.service';
 import { SignupDto } from './dto/sign-up.dto';
+import { RestaurantSignupDto } from './dto/restaurant-sign-up.dto';
 import { LoginDto } from './dto/login.dto';
 import { AdminVerifyEmailDto } from './dto/admin-verify-email.dto';
 import { AdminResendVerificationDto } from './dto/admin-resend-verification.dto';
 import { AdminForgotPasswordDto } from './dto/admin-forgot-password.dto';
 import { AdminResetPasswordDto } from './dto/admin-reset-password.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { SuperAdminGuard } from './guards/super-admin.guard';
 
 type AuthenticatedRequest = Request & {
   user: {
@@ -77,8 +79,14 @@ export class AdminAuthController {
   }
 
   @Post('signup')
-  async signup(@Body() dto: SignupDto & { fullName: string }) {
+  @UseGuards(SuperAdminGuard)
+  async signup(@Body() dto: SignupDto) {
     return this.adminAuthService.signup(dto);
+  }
+
+  @Post('register')
+  async registerRestaurant(@Body() dto: RestaurantSignupDto) {
+    return this.adminAuthService.registerRestaurant(dto);
   }
 
   @Post('login')

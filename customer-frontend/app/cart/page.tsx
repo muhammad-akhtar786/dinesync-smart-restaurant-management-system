@@ -203,7 +203,11 @@ function CartContent() {
 
         console.log("📤 Sending order payload:", payload);
 
-        await orderApi.createOrder(payload);
+        await orderApi.createOrder(
+          payload,
+          authToken || undefined,
+          currentToken || undefined,
+        );
         console.log(`Order ${simulatedOrder.id} saved to database`);
       } catch (dbErr) {
         console.error("Failed to save order to database - DETAILED ERROR:", {

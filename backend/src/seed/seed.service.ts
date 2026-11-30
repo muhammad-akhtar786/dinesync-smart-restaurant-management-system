@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Role } from '../users/entities/role.schema';
@@ -10,7 +10,7 @@ import { Table } from '../table/entities/table.entity';
 import { Order, OrderStatus } from '../order/entities/order.entity';
 
 @Injectable()
-export class SeedService {
+export class SeedService implements OnApplicationBootstrap {
   constructor(
     @InjectRepository(Role)
     private roleRepository: Repository<Role>,
@@ -28,12 +28,24 @@ export class SeedService {
     private orderRepository: Repository<Order>,
   ) {}
 
-  async seedAll() {
-    console.log('🌱 Starting database seed...');
+  async onApplicationBootstrap() {
+    if (process.env.NODE_ENV === 'production') {
+      return;
+    }
 
+    await this.seedAuthorizationData();
+  }
+
+  private async seedAuthorizationData() {
     await this.seedRoles();
     await this.seedPermissions();
     await this.seedRolePermissions();
+  }
+
+  async seedAll() {
+    console.log('🌱 Starting database seed...');
+
+    await this.seedAuthorizationData();
     await this.seedSuperAdmin();
     await this.seedTablesAndOrders();
 
