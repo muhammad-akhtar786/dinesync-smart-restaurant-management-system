@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   Injectable,
-  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -15,8 +14,6 @@ import { Readable } from 'stream';
 
 @Injectable()
 export class TableService {
-  private readonly logger = new Logger(TableService.name);
-
   constructor(
     @InjectRepository(Table)
     private readonly tableRepo: Repository<Table>,
@@ -45,20 +42,12 @@ export class TableService {
     });
 
     const savedTable = await this.tableRepo.save(table);
-
-    // Generate QR code automatically for new table
-    try {
-      const token = this.qrService.generateToken(savedTable.id, restaurantId);
-      savedTable.qrToken = token;
-      savedTable.qrTokenCreatedAt = new Date();
-      return await this.tableRepo.save(savedTable);
-    } catch (error) {
-      this.logger.error(
-        `Failed to generate initial QR code: ${(error as Error).message}`,
-        (error as Error).stack,
-      );
-      return savedTable;
-    }
+    savedTable.qrToken = this.qrService.generateToken(
+      savedTable.id,
+      restaurantId,
+    );
+    savedTable.qrTokenCreatedAt = new Date();
+    return this.tableRepo.save(savedTable);
   }
 
   async findAll(
@@ -100,8 +89,10 @@ export class TableService {
     });
   }
 
-  async findOne(id: string): Promise<Table> {
-    const table = await this.tableRepo.findOne({ where: { id } });
+  async findOne(id: string, restaurantId?: string): Promise<Table> {
+    const table = await this.tableRepo.findOne({
+      where: { id, ...(restaurantId && { restaurantId }) },
+    });
 
     if (!table) {
       throw new NotFoundException('Table not found');
@@ -110,8 +101,12 @@ export class TableService {
     return table;
   }
 
-  async update(id: string, dto: UpdateTableDto): Promise<Table> {
-    const table = await this.findOne(id);
+  async update(
+    id: string,
+    dto: UpdateTableDto,
+    restaurantId?: string,
+  ): Promise<Table> {
+    const table = await this.findOne(id, restaurantId);
 
     // If update table number → check unique within restaurant
     if (dto.tableNumber && dto.tableNumber !== table.tableNumber) {
@@ -136,24 +131,28 @@ export class TableService {
   async changeStatus(
     id: string,
     status: 'active' | 'inactive',
+    restaurantId?: string,
   ): Promise<Table> {
-    const table = await this.findOne(id);
+    const table = await this.findOne(id, restaurantId);
 
     table.status = status;
     return this.tableRepo.save(table);
   }
 
-  async remove(id: string): Promise<void> {
-    const table = await this.findOne(id);
+  async remove(id: string, restaurantId?: string): Promise<void> {
+    const table = await this.findOne(id, restaurantId);
     await this.tableRepo.remove(table);
   }
 
-  async generateQrCode(id: string): Promise<{
+  async generateQrCode(
+    id: string,
+    restaurantId?: string,
+  ): Promise<{
     table: Table;
     qrCodeDataUrl: string;
     qrCodeUrl: string;
   }> {
-    const table = await this.findOne(id);
+    const table = await this.findOne(id, restaurantId);
 
     // Generate new token
     const token = this.qrService.generateToken(table.id, table.restaurantId);
@@ -172,17 +171,23 @@ export class TableService {
     };
   }
 
-  async regenerateQrCode(id: string): Promise<{
+  async regenerateQrCode(
+    id: string,
+    restaurantId?: string,
+  ): Promise<{
     table: Table;
     qrCodeDataUrl: string;
     qrCodeUrl: string;
   }> {
     // Same as generateQrCode - invalidates old token by generating new one
-    return this.generateQrCode(id);
+    return this.generateQrCode(id, restaurantId);
   }
 
-  async getQrCodeDataUrl(id: string): Promise<{ dataUrl: string }> {
-    const table = await this.findOne(id);
+  async getQrCodeDataUrl(
+    id: string,
+    restaurantId?: string,
+  ): Promise<{ dataUrl: string }> {
+    const table = await this.findOne(id, restaurantId);
 
     if (!table.qrToken) {
       throw new BadRequestException('QR code not generated for this table');
@@ -194,8 +199,11 @@ export class TableService {
     return { dataUrl };
   }
 
-  async downloadQrCodePng(id: string): Promise<Buffer> {
-    const table = await this.findOne(id);
+  async downloadQrCodePng(
+    id: string,
+    restaurantId?: string,
+  ): Promise<Buffer> {
+    const table = await this.findOne(id, restaurantId);
 
     if (!table.qrToken) {
       throw new BadRequestException('QR code not generated for this table');
@@ -205,8 +213,11 @@ export class TableService {
     return this.qrService.generateQrCodePng(qrUrl);
   }
 
-  async downloadQrCodePdf(id: string): Promise<Buffer> {
-    const table = await this.findOne(id);
+  async downloadQrCodePdf(
+    id: string,
+    restaurantId?: string,
+  ): Promise<Buffer> {
+    const table = await this.findOne(id, restaurantId);
 
     if (!table.qrToken) {
       throw new BadRequestException('QR code not generated for this table');
@@ -284,7 +295,11 @@ export class TableService {
     }
 
     // Check if the token matches the current token
-    if (table.qrToken !== token) {
+    if (
+      table.qrToken !== token ||
+      table.restaurantId !== decoded.restaurantId ||
+      !table.qrTokenCreatedAt
+    ) {
       return null; // Token has been regenerated/invalidated
     }
 

@@ -7,41 +7,20 @@ import { MenuModule } from './menu/menu.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
-import { Table } from './table/entities/table.entity';
-import { MenuCategory } from './menu/entities/menu-category.entity';
-import { Users } from './users/entities/user.schema';
-import { Customer } from './customer-auth/entities/customer.schema';
-import { MenuItem } from './menu/entities/menu-item.entity';
-import { MenuItemPhoto } from './menu/entities/menu-item-photo.entity';
 import { CustomerAuthModule } from './customer-auth/customer-auth.module';
 import { UsersModule } from './users/users.module';
-import { ModifierGroup } from './menu/entities/modifier-group.entity';
-import { ModifierOption } from './menu/entities/modifier-option.entity';
-import { MenuItemModifierGroup } from './menu/entities/menu-item-modifier.entity';
 import { ProfileModule } from './profile/profile.module';
 import { ReviewModule } from './review/review.module';
-import { Review } from './review/entities/review.schema';
-import { Order } from './order/entities/order.entity';
 import { OrderModule } from './order/order.module';
-import { EmailVerificationToken } from './customer-auth/entities/email-verification-token.schema';
-import { PasswordResetToken } from './customer-auth/entities/password-reset-token.schema';
-import { AdminEmailVerificationToken } from './admin-auth/entities/admin-email-verification-token.schema';
-import { AdminPasswordResetToken } from './admin-auth/entities/admin-password-reset-token.schema';
-import { AdminAuditLog } from './admin-auth/entities/admin-audit-log.schema';
 import { AdminAuthModule } from './admin-auth/admin-auth.module';
 
-// New RBAC entities
-import { Role } from './users/entities/role.schema';
-import { Permission } from './users/entities/permission.schema';
-import { RolePermission } from './users/entities/role-permission.schema';
-import { UserCredentials } from './users/entities/user-credentials.schema';
-import { RefreshToken } from './admin-auth/entities/refresh-token.schema';
 import { WaiterModule } from './waiter/waiter.module';
 import { ManagerModule } from './manager/manager.module';
 import { KitchenModule } from './kitchen/kitchen.module';
 import { SuperAdminModule } from './super-admin/super-admin.module';
 import { ReportsModule } from './reports/reports.module';
 import { SeedModule } from './seed/seed.module';
+import { databaseEntities } from './database/entities';
 
 @Module({
   imports: [
@@ -65,32 +44,10 @@ import { SeedModule } from './seed/seed.module';
         username: config.get<string>('DB_USERNAME'),
         password: config.get<string>('DB_PASSWORD'),
         database: config.get<string>('DB_NAME'),
-        entities: [
-          Table,
-          MenuCategory,
-          Users,
-          Customer,
-          MenuItem,
-          MenuItemPhoto,
-          ModifierGroup,
-          ModifierOption,
-          MenuItemModifierGroup,
-          Review,
-          Order,
-          EmailVerificationToken,
-          PasswordResetToken,
-          // Admin auth entities
-          AdminEmailVerificationToken,
-          AdminPasswordResetToken,
-          AdminAuditLog,
-          // New RBAC entities
-          Role,
-          Permission,
-          RolePermission,
-          UserCredentials,
-          RefreshToken,
-        ],
+        entities: databaseEntities,
+        migrations: [__dirname + '/migrations/*{.ts,.js}'],
         synchronize: config.get<string>('NODE_ENV') !== 'production',
+        migrationsRun: config.get<string>('DB_RUN_MIGRATIONS') === 'true',
         extra: {
           max: 20,
           idleTimeoutMillis: 30000,

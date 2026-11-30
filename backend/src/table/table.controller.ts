@@ -9,8 +9,8 @@ import {
   Delete,
   Query,
   Res,
-  Header,
   UseGuards,
+  ForbiddenException,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { TableService } from './table.service';
@@ -28,10 +28,17 @@ import type { AuthUser } from '../customer-auth/interfaces/auth-user.interface';
 export class TableController {
   constructor(private readonly tableService: TableService) {}
 
+  private getRestaurantId(user: AuthUser): string {
+    if (!user.restaurantId) {
+      throw new ForbiddenException('Restaurant-scoped access is required');
+    }
+    return user.restaurantId;
+  }
+
   @Post()
   @RequirePermission('table:manage')
   create(@Body() dto: CreateTableDto, @CurrentUser() user: AuthUser) {
-    return this.tableService.create(dto, user.restaurantId);
+    return this.tableService.create(dto, this.getRestaurantId(user));
   }
 
   @Get()
@@ -44,58 +51,99 @@ export class TableController {
   ) {
     return this.tableService.findAll(
       { status, location, sortBy },
-      user.restaurantId,
+      this.getRestaurantId(user),
     );
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.tableService.findOne(id);
+  @RequirePermission('table:read')
+  findOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.tableService.findOne(id, this.getRestaurantId(user));
   }
 
   @Put(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateTableDto) {
-    return this.tableService.update(id, dto);
+  @RequirePermission('table:manage')
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateTableDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.tableService.update(
+      id,
+      dto,
+      this.getRestaurantId(user),
+    );
   }
 
   @Patch(':id/status')
+  @RequirePermission('table:manage')
   changeStatus(
     @Param('id') id: string,
     @Body('status') status: 'active' | 'inactive',
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.tableService.changeStatus(id, status);
+    return this.tableService.changeStatus(
+      id,
+      status,
+      this.getRestaurantId(user),
+    );
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.tableService.remove(id);
+  @RequirePermission('table:manage')
+  remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.tableService.remove(id, this.getRestaurantId(user));
   }
 
   @Post(':id/qr/generate')
-  async generateQrCode(@Param('id') id: string) {
-    return this.tableService.generateQrCode(id);
+  @RequirePermission('table:manage')
+  async generateQrCode(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.tableService.generateQrCode(id, this.getRestaurantId(user));
   }
 
   @Post(':id/qr/regenerate')
-  async regenerateQrCode(@Param('id') id: string) {
-    return this.tableService.regenerateQrCode(id);
+  @RequirePermission('table:manage')
+  async regenerateQrCode(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.tableService.regenerateQrCode(
+      id,
+      this.getRestaurantId(user),
+    );
   }
 
   @Get(':id/qr/data-url')
-  async getQrCodeDataUrl(@Param('id') id: string) {
-    return await this.tableService.getQrCodeDataUrl(id);
+  @RequirePermission('table:read')
+  async getQrCodeDataUrl(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.tableService.getQrCodeDataUrl(
+      id,
+      this.getRestaurantId(user),
+    );
   }
 
   @Get(':id/qr/download')
+  @RequirePermission('table:read')
   async downloadQrCode(
     @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
     @Query('format') format: 'png' | 'pdf' = 'png',
     @Res() res: Response,
   ) {
-    const table = await this.tableService.findOne(id);
+    const restaurantId = this.getRestaurantId(user);
+    const table = await this.tableService.findOne(id, restaurantId);
 
     if (format === 'pdf') {
-      const pdfBuffer = await this.tableService.downloadQrCodePdf(id);
+      const pdfBuffer = await this.tableService.downloadQrCodePdf(
+        id,
+        restaurantId,
+      );
       res.set({
         'Content-Type': 'application/pdf',
         'Content-Disposition': `attachment; filename="table-${table.tableNumber}-qr.pdf"`,
@@ -103,7 +151,10 @@ export class TableController {
       });
       res.send(pdfBuffer);
     } else {
-      const pngBuffer = await this.tableService.downloadQrCodePng(id);
+      const pngBuffer = await this.tableService.downloadQrCodePng(
+        id,
+        restaurantId,
+      );
       res.set({
         'Content-Type': 'image/png',
         'Content-Disposition': `attachment; filename="table-${table.tableNumber}-qr.png"`,
@@ -114,6 +165,7 @@ export class TableController {
   }
 
   @Get('qr/download-all')
+  @RequirePermission('table:read')
   async downloadAllQrCodes(
     @CurrentUser() user: AuthUser,
     @Query('format') format: 'pdf' | 'zip' = 'pdf',
@@ -121,7 +173,7 @@ export class TableController {
   ) {
     if (format === 'zip') {
       const zipStream = await this.tableService.downloadAllQrCodesZip(
-        user.restaurantId,
+        this.getRestaurantId(user),
       );
       res.set({
         'Content-Type': 'application/zip',
@@ -130,7 +182,7 @@ export class TableController {
       zipStream.pipe(res);
     } else {
       const pdfBuffer = await this.tableService.downloadAllQrCodes(
-        user.restaurantId,
+        this.getRestaurantId(user),
       );
       res.set({
         'Content-Type': 'application/pdf',
@@ -142,8 +194,11 @@ export class TableController {
   }
 
   @Post('qr/regenerate-all')
+  @RequirePermission('table:manage')
   async regenerateAllQrCodes(@CurrentUser() user: AuthUser) {
-    return this.tableService.regenerateAllQrCodes(user.restaurantId);
+    return this.tableService.regenerateAllQrCodes(
+      this.getRestaurantId(user),
+    );
   }
 }
 

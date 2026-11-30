@@ -15,19 +15,35 @@ sudo -u postgres createdb --owner=smartuser smart_restaurant
 ```
 
 Set `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, and `DB_NAME` in
-`backend/.env`. The backend enables TypeORM `synchronize` outside production,
-which creates and updates tables from the registered entities when it starts.
+`backend/.env`. The backend enables TypeORM `synchronize` outside production for local
+development. Production uses versioned TypeORM migrations from
+`backend/src/migrations`.
 
 ## Production
 
 Set `NODE_ENV=production`; the backend then disables TypeORM `synchronize`.
-The repository does not yet contain TypeORM PostgreSQL migrations. Add and
-review versioned migrations before deploying or upgrading a production schema.
+Run the reviewed migrations before starting or upgrading the production
+application:
+
+```bash
+npm --prefix backend run migration:run
+```
+
+The CLI loads `backend/.env` and uses the same registered entities as the
+application. To generate a migration after changing an entity, point
+`DB_NAME` at a disposable database whose schema matches the previous migration,
+then run:
+
+```bash
+npm --prefix backend run migration:generate
+```
+
+Review the generated migration before committing it. Revert the latest
+migration with `npm --prefix backend run migration:revert`.
 
 ## Legacy SQL files
 
-`migrations/001_initial_schema.sql`, `migrations/verify_migration.sql`, and
-`seeds/001_initial_data.sql` are historical MySQL scripts for an older schema.
-They are not used by the current backend and must not be run against PostgreSQL.
-The current local-development schema is defined by the TypeORM entities under
-`backend/src`.
+The historical seed at `seeds/001_initial_data.sql` targets the old MySQL
+schema and is not used by the current backend. Do not run it against
+PostgreSQL. Use the TypeORM migrations for schema changes and the backend seed
+service for development authorization data.

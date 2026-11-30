@@ -7,6 +7,7 @@ import { RolePermission } from '../users/entities/role-permission.schema';
 import { Users } from '../users/entities/user.schema';
 import { UserCredentials } from '../users/entities/user-credentials.schema';
 import { Table } from '../table/entities/table.entity';
+import { QrService } from '../table/qr.service';
 import { Order } from '../order/entities/order.entity';
 
 @Module({
@@ -21,7 +22,7 @@ import { Order } from '../order/entities/order.entity';
       Order,
     ]),
   ],
-  providers: [SeedService],
+  providers: [SeedService, QrService],
   exports: [SeedService],
 })
 export class SeedModule {}
