@@ -166,3 +166,5 @@ The backend is organized into focused modules for the core restaurant flows:
 ## License
 
 This repository is licensed under the MIT License. See [`LICENSE`](./LICENSE) for details.
+
+## comment
