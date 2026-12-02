@@ -54,10 +54,29 @@ export async function markAsPaid(
   orderId: string,
   paymentData?: any,
 ): Promise<Order> {
+  if (
+    paymentData?.orderIds &&
+    Array.isArray(paymentData.orderIds) &&
+    paymentData.orderIds.length > 1
+  ) {
+    const response = await apiClient.put("/api/waiter/billing/reconcile", {
+      orderIds: paymentData.orderIds,
+      paymentMethod: paymentData.paymentMethod || "cash",
+      amountTendered: paymentData.amountTendered,
+      discountPercentage: paymentData.discountPercentage,
+    });
+    return response.data.orders?.[0] ?? response.data;
+  }
+
   const response = await apiClient.put(
     `/api/waiter/orders/${orderId}/mark-paid`,
     paymentData,
   );
+  return response.data;
+}
+
+export async function getOrderInvoice(orderId: string) {
+  const response = await apiClient.get(`/api/waiter/orders/${orderId}/invoice`);
   return response.data;
 }
 

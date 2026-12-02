@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ConflictException,
   ForbiddenException,
+  BadRequestException,
   Logger,
   Optional,
 } from '@nestjs/common';
@@ -275,36 +276,61 @@ export class OrderService {
       discountPercentage?: number;
       discountAmount?: number;
       finalTotal?: number;
+      amountTendered?: number;
     },
+    restaurantId?: string,
   ): Promise<Order> {
     const order = await this.findByOrderId(orderId);
-    order.isPaid = true;
-    order.paidAt = new Date().toISOString();
-    order.updatedAt = new Date();
-
-    // Enforce 10% discount if order total > 100 or if paymentData specifies it
-    // (Supporting aggregate discounts from the frontend)
-    const hasDiscountInPaymentData =
-      paymentData &&
-      (paymentData.discountPercentage || paymentData.discountAmount);
-
-    if (hasDiscountInPaymentData) {
-      order.discountPercentage = paymentData.discountPercentage || 0;
-      order.discountAmount = paymentData.discountAmount || 0;
-      order.finalTotal =
-        paymentData.finalTotal || Number(order.total) - order.discountAmount;
-    } else if (Number(order.total) > 100) {
-      order.discountPercentage = 10;
-      order.discountAmount = Number(order.total) * 0.1;
-      order.finalTotal = Number(order.total) - order.discountAmount;
-    } else {
-      order.discountPercentage = 0;
-      order.discountAmount = 0;
-      order.finalTotal = Number(order.total);
+    if (restaurantId && order.restaurantId !== restaurantId) {
+      throw new ForbiddenException(
+        'You do not have access to reconcile payment for another restaurant',
+      );
     }
 
-    if (paymentData && paymentData.paymentMethod) {
-      order.paymentMethod = paymentData.paymentMethod;
+    if (order.isPaid) {
+      throw new ConflictException('Order is already paid');
+    }
+
+    const baseTotal = Number(order.total) || 0;
+    let discountPercentage = 0;
+    let discountAmount = 0;
+
+    if (paymentData?.discountPercentage && paymentData.discountPercentage > 0) {
+      discountPercentage = Math.min(100, Number(paymentData.discountPercentage));
+      discountAmount = Number(((baseTotal * discountPercentage) / 100).toFixed(2));
+    } else if (paymentData?.discountAmount && paymentData.discountAmount > 0) {
+      discountAmount = Math.min(baseTotal, Number(paymentData.discountAmount));
+    } else if (baseTotal > 100) {
+      discountPercentage = 10;
+      discountAmount = Number((baseTotal * 0.1).toFixed(2));
+    }
+
+    const computedFinalTotal = Number(
+      Math.max(0, baseTotal - discountAmount).toFixed(2),
+    );
+
+    if (
+      paymentData?.amountTendered !== undefined &&
+      Number(paymentData.amountTendered) < computedFinalTotal
+    ) {
+      throw new BadRequestException(
+        'Amount tendered is less than the final total due',
+      );
+    }
+
+    order.isPaid = true;
+    order.status = OrderStatus.COMPLETED;
+    order.paidAt = new Date().toISOString();
+    order.updatedAt = new Date();
+    order.discountPercentage = discountPercentage;
+    order.discountAmount = discountAmount;
+    order.finalTotal =
+      paymentData?.finalTotal !== undefined
+        ? Number(paymentData.finalTotal)
+        : computedFinalTotal;
+    order.paymentMethod = paymentData?.paymentMethod || 'cash';
+    if (!order.invoiceNumber) {
+      order.invoiceNumber = `INV-${Date.now()}-${order.id}`;
     }
 
     // Ensure billRequestedAt is set so it doesn't disappear from waiter view immediately
@@ -317,7 +343,164 @@ export class OrderService {
     // Notify staff through WebSocket
     this.orderGateway.broadcastOrderUpdate(orderId, savedOrder);
 
+    await this.notifyCustomerOrder(
+      savedOrder,
+      CustomerNotificationType.ORDER_PAID,
+      'Payment Completed',
+      `Payment for order ${savedOrder.orderId} (${savedOrder.invoiceNumber}) has been completed.`,
+    );
+
     return savedOrder;
+  }
+
+  async getOrderInvoice(orderId: string, restaurantId?: string) {
+    const order = await this.findByOrderId(orderId);
+    if (restaurantId && order.restaurantId !== restaurantId) {
+      throw new ForbiddenException(
+        'You do not have access to view invoice for another restaurant',
+      );
+    }
+
+    const baseTotal = Number(order.total) || 0;
+    const subtotal = Number(order.subtotal) || 0;
+    const tax = Number(order.tax) || 0;
+    const discountPercentage =
+      Number(order.discountPercentage) || (baseTotal > 100 ? 10 : 0);
+    const discountAmount =
+      Number(order.discountAmount) ||
+      (discountPercentage > 0
+        ? Number(((baseTotal * discountPercentage) / 100).toFixed(2))
+        : 0);
+    const finalTotal =
+      order.finalTotal !== null && order.finalTotal !== undefined
+        ? Number(order.finalTotal)
+        : Number(Math.max(0, baseTotal - discountAmount).toFixed(2));
+
+    return {
+      invoiceNumber: order.invoiceNumber || `INV-PREVIEW-${order.id}`,
+      orderId: order.orderId,
+      tableNumber: order.tableNumber,
+      paymentStatus: order.isPaid ? 'PAID' : 'UNPAID',
+      isPaid: order.isPaid,
+      paymentMethod: order.paymentMethod || null,
+      paidAt: order.paidAt,
+      subtotal,
+      tax,
+      baseTotal,
+      discountPercentage,
+      discountAmount,
+      finalTotal,
+      items: order.items,
+    };
+  }
+
+  async reconcileTableBilling(
+    orderIds: string[],
+    paymentData: {
+      paymentMethod: string;
+      amountTendered?: number;
+      discountPercentage?: number;
+    },
+    restaurantId?: string,
+  ) {
+    if (!orderIds || orderIds.length === 0) {
+      throw new BadRequestException('At least one orderId is required');
+    }
+
+    const orders = await Promise.all(
+      orderIds.map((id) => this.findByOrderId(id)),
+    );
+
+    for (const order of orders) {
+      if (restaurantId && order.restaurantId !== restaurantId) {
+        throw new ForbiddenException(
+          'Cannot reconcile orders belonging to another restaurant',
+        );
+      }
+      if (order.isPaid) {
+        throw new ConflictException(`Order ${order.orderId} is already paid`);
+      }
+    }
+
+    const combinedBaseTotal = orders.reduce(
+      (sum, o) => sum + (Number(o.total) || 0),
+      0,
+    );
+    const discountPercentage =
+      paymentData.discountPercentage !== undefined
+        ? Math.min(100, Math.max(0, Number(paymentData.discountPercentage)))
+        : combinedBaseTotal > 100
+          ? 10
+          : 0;
+
+    const totalDiscount = Number(
+      ((combinedBaseTotal * discountPercentage) / 100).toFixed(2),
+    );
+    const combinedFinalTotal = Number(
+      Math.max(0, combinedBaseTotal - totalDiscount).toFixed(2),
+    );
+
+    if (
+      paymentData.amountTendered !== undefined &&
+      Number(paymentData.amountTendered) < combinedFinalTotal
+    ) {
+      throw new BadRequestException(
+        'Amount tendered is less than the combined total due',
+      );
+    }
+
+    const sharedInvoiceNumber = `INV-${Date.now()}`;
+    const updatedOrders: Order[] = [];
+
+    for (const order of orders) {
+      const orderTotal = Number(order.total) || 0;
+      const orderDiscount = Number(
+        ((orderTotal * discountPercentage) / 100).toFixed(2),
+      );
+      const orderFinal = Number(
+        Math.max(0, orderTotal - orderDiscount).toFixed(2),
+      );
+
+      order.isPaid = true;
+      order.status = OrderStatus.COMPLETED;
+      order.paidAt = new Date().toISOString();
+      order.updatedAt = new Date();
+      order.paymentMethod = paymentData.paymentMethod || 'cash';
+      order.discountPercentage = discountPercentage;
+      order.discountAmount = orderDiscount;
+      order.finalTotal = orderFinal;
+      order.invoiceNumber = sharedInvoiceNumber;
+      if (!order.billRequestedAt) {
+        order.billRequestedAt = new Date().toISOString();
+      }
+
+      const saved = await this.orderRepository.save(order);
+      this.orderGateway.broadcastOrderUpdate(saved.orderId, saved);
+      updatedOrders.push(saved);
+    }
+
+    const changeDue =
+      paymentData.amountTendered !== undefined
+        ? Number(
+            (Number(paymentData.amountTendered) - combinedFinalTotal).toFixed(2),
+          )
+        : 0;
+
+    return {
+      invoiceNumber: sharedInvoiceNumber,
+      paymentStatus: 'PAID',
+      paymentMethod: paymentData.paymentMethod || 'cash',
+      baseTotal: Number(combinedBaseTotal.toFixed(2)),
+      discountPercentage,
+      discountAmount: totalDiscount,
+      finalTotal: combinedFinalTotal,
+      amountTendered:
+        paymentData.amountTendered !== undefined
+          ? Number(paymentData.amountTendered)
+          : combinedFinalTotal,
+      changeDue,
+      orders: updatedOrders,
+    };
   }
 
   async requestBill(id: number): Promise<Order> {

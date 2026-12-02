@@ -118,6 +118,39 @@ export class WaiterController {
   }
 
   /**
+   * Get invoice summary for an order
+   */
+  @Get('orders/:orderId/invoice')
+  async getOrderInvoice(
+    @Param('orderId') orderId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return await this.orderService.getOrderInvoice(orderId, user.restaurantId);
+  }
+
+  /**
+   * Reconcile payment for one or multiple orders
+   */
+  @Put('billing/reconcile')
+  @HttpCode(HttpStatus.OK)
+  async reconcileBilling(
+    @Body()
+    body: {
+      orderIds: string[];
+      paymentMethod: string;
+      amountTendered?: number;
+      discountPercentage?: number;
+    },
+    @CurrentUser() user: AuthUser,
+  ) {
+    return await this.orderService.reconcileTableBilling(
+      body.orderIds,
+      body,
+      user.restaurantId,
+    );
+  }
+
+  /**
    * Complete payment for an order (Cash/E-wallet)
    */
   @Put('orders/:orderId/mark-paid')
@@ -130,11 +163,15 @@ export class WaiterController {
       discountPercentage?: number;
       discountAmount?: number;
       finalTotal?: number;
+      amountTendered?: number;
     },
     @CurrentUser() user: AuthUser,
   ) {
-    // We can add verification that the waiter is assigned to this order if needed
-    return await this.orderService.markAsPaidByOrderId(orderId, paymentData);
+    return await this.orderService.markAsPaidByOrderId(
+      orderId,
+      paymentData,
+      user.restaurantId,
+    );
   }
 }
 

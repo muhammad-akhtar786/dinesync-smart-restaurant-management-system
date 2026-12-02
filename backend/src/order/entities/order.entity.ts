@@ -101,6 +101,9 @@ export class Order {
   @Column({ type: 'varchar', length: 50, nullable: true })
   paymentMethod: string;
 
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  invoiceNumber: string | null;
+
   @Column({
     type: 'enum',
     enum: OrderStatus,
