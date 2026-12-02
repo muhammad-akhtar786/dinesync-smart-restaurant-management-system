@@ -2,12 +2,14 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Review } from './entities/review.schema';
 import { MenuItem } from '../menu/entities/menu-item.entity';
 import { Customer } from '../customer-auth/entities/customer.schema';
+import { Order, OrderStatus } from '../order/entities/order.entity';
 import { CreateReviewDto } from './dto/create-review.dto';
 
 @Injectable()
@@ -19,6 +21,8 @@ export class ReviewService {
     private readonly itemRepo: Repository<MenuItem>,
     @InjectRepository(Customer)
     private readonly customerRepo: Repository<Customer>,
+    @InjectRepository(Order)
+    private readonly orderRepo: Repository<Order>,
   ) {}
 
   async create(customerId: string, dto: CreateReviewDto) {
@@ -44,6 +48,30 @@ export class ReviewService {
     }
 
     const restaurantId = menuItem.restaurantId;
+
+    // Verify customer has purchased and received this item
+    const customerOrders = await this.orderRepo.find({
+      where: {
+        customer_id: customerId,
+        isDeleted: false,
+      },
+    });
+    const hasPurchasedItem = customerOrders.some(
+      (order) =>
+        (order.status === OrderStatus.SERVED ||
+          order.status === OrderStatus.COMPLETED ||
+          order.isPaid) &&
+        Array.isArray(order.items) &&
+        order.items.some(
+          (item) =>
+            item.menuItemId === dto.menuItemId || item.id === dto.menuItemId,
+        ),
+    );
+    if (!hasPurchasedItem) {
+      throw new ForbiddenException(
+        'You can only review items you have ordered and received',
+      );
+    }
 
     // Check if customer already reviewed this item
     const existingReview = await this.reviewRepo.findOne({
