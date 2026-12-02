@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { Order, OrderStatus } from "@/lib/types";
 import { getOrderWebSocketClient } from "@/lib/orderWebSocket";
+import { orderApi } from "@/lib/api";
 import BottomNav from "@/components/BottomNav";
 
 interface OrderTrackingPageProps {
@@ -64,17 +65,47 @@ export default function OrderTrackingPage({
     }
   };
 
-  // Debug: Log orders on mount to check orderId field
+  // Fetch persisted order state from database on mount so tracking survives page refresh
   useEffect(() => {
-    console.log(
-      "[OrderTracking] Orders loaded:",
-      orders.map((o) => ({
-        id: o.id,
-        orderId: o.orderId,
-        status: o.status,
-      })),
-    );
-  }, []);
+    let cancelled = false;
+    const syncPersistedOrders = async () => {
+      if (!orders || orders.length === 0) return;
+      const authToken =
+        typeof window !== "undefined"
+          ? localStorage.getItem("customer_access_token") || undefined
+          : undefined;
+      const updated = await Promise.all(
+        orders.map(async (order) => {
+          try {
+            if (order.orderId) {
+              return await orderApi.getOrderByOrderId(
+                order.orderId,
+                authToken,
+                currentToken,
+              );
+            }
+            if (order.id) {
+              return await orderApi.getOrderById(
+                Number(order.id),
+                authToken,
+                currentToken,
+              );
+            }
+          } catch {
+            // Fall back to existing order state if fetch fails
+          }
+          return order;
+        }),
+      );
+      if (!cancelled) {
+        setDisplayOrders(updated);
+      }
+    };
+    syncPersistedOrders();
+    return () => {
+      cancelled = true;
+    };
+  }, [orders, currentToken]);
 
   // Update sessionStorage whenever displayOrders changes
   useEffect(() => {
