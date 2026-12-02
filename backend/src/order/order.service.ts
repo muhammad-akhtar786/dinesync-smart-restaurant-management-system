@@ -642,14 +642,23 @@ export class OrderService {
   /**
    * Get pending orders for a waiter (legacy method, currently kept for compatibility)
    */
-  async getMyPendingOrders(restaurantId: string): Promise<Order[]> {
+  async getMyPendingOrders(
+    restaurantId: string,
+    waiterId?: string,
+  ): Promise<Order[]> {
+    const baseWhere = {
+      status: OrderStatus.PENDING_ACCEPTANCE,
+      isDeleted: false,
+      restaurantId,
+    };
+
     return this.orderRepository.find({
-      where: {
-        status: OrderStatus.PENDING_ACCEPTANCE,
-        isDeleted: false,
-        waiter_id: null,
-        restaurantId: restaurantId,
-      },
+      where: waiterId
+        ? [
+            { ...baseWhere, waiter_id: IsNull() },
+            { ...baseWhere, waiter_id: waiterId },
+          ]
+        : baseWhere,
       order: { createdAt: 'ASC' },
     });
   }
