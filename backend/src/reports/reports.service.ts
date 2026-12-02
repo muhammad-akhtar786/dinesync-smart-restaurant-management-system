@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Between, Not, In } from 'typeorm';
 import { Order, OrderStatus } from '../order/entities/order.entity';
@@ -9,6 +9,34 @@ export class ReportsService {
     @InjectRepository(Order)
     private orderRepository: Repository<Order>,
   ) {}
+
+  private assertRestaurantId(restaurantId?: string): string {
+    if (!restaurantId) {
+      throw new BadRequestException('Restaurant context is required');
+    }
+    return restaurantId;
+  }
+
+  private buildPaidOrCompletedWhere(
+    restaurantId: string,
+    start: Date,
+    end: Date,
+  ) {
+    return [
+      {
+        isPaid: true,
+        createdAt: Between(start, end),
+        isDeleted: false,
+        restaurantId,
+      },
+      {
+        status: OrderStatus.COMPLETED,
+        createdAt: Between(start, end),
+        isDeleted: false,
+        restaurantId,
+      },
+    ];
+  }
 
   private getDateRange(
     timeRange: 'daily' | 'weekly' | 'monthly',
@@ -46,23 +74,11 @@ export class ReportsService {
     startDate?: string,
     endDate?: string,
   ) {
+    const scopedRestaurantId = this.assertRestaurantId(restaurantId);
     const { start, end } = this.getDateRange(timeRange, startDate, endDate);
 
     const orders = await this.orderRepository.find({
-      where: [
-        {
-          isPaid: true,
-          createdAt: Between(start, end),
-          isDeleted: false,
-          restaurantId,
-        },
-        {
-          status: OrderStatus.COMPLETED,
-          createdAt: Between(start, end),
-          isDeleted: false,
-          restaurantId,
-        },
-      ],
+      where: this.buildPaidOrCompletedWhere(scopedRestaurantId, start, end),
       select: ['createdAt', 'total', 'finalTotal'],
       order: {
         createdAt: 'ASC',
@@ -81,24 +97,12 @@ export class ReportsService {
     startDate?: string,
     endDate?: string,
   ) {
+    const scopedRestaurantId = this.assertRestaurantId(restaurantId);
     const { start, end } = this.getDateRange(timeRange, startDate, endDate);
 
     const orders = await this.orderRepository.find({
       select: ['items'],
-      where: [
-        {
-          isPaid: true,
-          createdAt: Between(start, end),
-          isDeleted: false,
-          restaurantId,
-        },
-        {
-          status: OrderStatus.COMPLETED,
-          createdAt: Between(start, end),
-          isDeleted: false,
-          restaurantId,
-        },
-      ],
+      where: this.buildPaidOrCompletedWhere(scopedRestaurantId, start, end),
     });
 
     // Aggregate items
@@ -154,6 +158,7 @@ export class ReportsService {
     startDate?: string,
     endDate?: string,
   ) {
+    const scopedRestaurantId = this.assertRestaurantId(restaurantId);
     const { start, end } = this.getDateRange('daily', startDate, endDate);
 
     const orders = await this.orderRepository.find({
@@ -161,7 +166,7 @@ export class ReportsService {
         createdAt: Between(start, end),
         status: Not(In([OrderStatus.CANCELLED, OrderStatus.REJECTED])),
         isDeleted: false,
-        restaurantId,
+        restaurantId: scopedRestaurantId,
       },
     });
 
@@ -193,24 +198,12 @@ export class ReportsService {
     startDate?: string,
     endDate?: string,
   ) {
+    const scopedRestaurantId = this.assertRestaurantId(restaurantId);
     const { start, end } = this.getDateRange(timeRange, startDate, endDate);
 
     const orders = await this.orderRepository.find({
       select: ['total', 'finalTotal', 'id'],
-      where: [
-        {
-          isPaid: true,
-          createdAt: Between(start, end),
-          isDeleted: false,
-          restaurantId,
-        },
-        {
-          status: OrderStatus.COMPLETED,
-          createdAt: Between(start, end),
-          isDeleted: false,
-          restaurantId,
-        },
-      ],
+      where: this.buildPaidOrCompletedWhere(scopedRestaurantId, start, end),
     });
 
     const totalRevenue = orders.reduce((sum, order) => {

@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { Repository } from 'typeorm';
 import { Order } from '../order/entities/order.entity';
 import { ReportsService } from './reports.service';
@@ -47,5 +48,18 @@ describe('ReportsService', () => {
         );
       }
     }
+  });
+
+  it('rejects report queries when restaurantId is missing', async () => {
+    await expect(service.getRevenueReport('', 'daily')).rejects.toThrow(
+      BadRequestException,
+    );
+    await expect(service.getTopMenuItems('', 'daily')).rejects.toThrow(
+      BadRequestException,
+    );
+    await expect(service.getPeakHours('')).rejects.toThrow(BadRequestException);
+    await expect(service.getReportStats('', 'daily')).rejects.toThrow(
+      BadRequestException,
+    );
   });
 });
