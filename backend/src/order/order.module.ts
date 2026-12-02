@@ -39,6 +39,6 @@ import { Customer } from '../customer-auth/entities/customer.schema';
     OrderOwnershipGuard,
   ],
   controllers: [OrderController, VNPayController],
-  exports: [OrderService, VNPayService, OrderGateway],
+  exports: [OrderService, VNPayService, OrderGateway, OrderAuthGuard],
 })
 export class OrderModule {}

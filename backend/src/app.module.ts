@@ -20,6 +20,7 @@ import { KitchenModule } from './kitchen/kitchen.module';
 import { SuperAdminModule } from './super-admin/super-admin.module';
 import { ReportsModule } from './reports/reports.module';
 import { SeedModule } from './seed/seed.module';
+import { AssistanceModule } from './assistance/assistance.module';
 import { databaseEntities } from './database/entities';
 
 @Module({
@@ -72,6 +73,7 @@ import { databaseEntities } from './database/entities';
     SuperAdminModule,
     ReportsModule,
     SeedModule,
+    AssistanceModule,
   ],
   controllers: [AppController],
   providers: [AppService],
