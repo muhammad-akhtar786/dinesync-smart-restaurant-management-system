@@ -101,18 +101,26 @@ export class CustomerAuthService {
     const validPwd = await bcrypt.compare(dto.password, customer.password);
     if (!validPwd) throw new BadRequestException('Invalid credentials');
 
-    if (!customer.isVerified) {
+    if (!customer.isEmailVerified) {
       throw new BadRequestException('Please verify your email before logging in');
     }
 
+    return this.issueTokens(customer);
+  }
+
+  private async issueTokens(customer: Customer) {
     const token = await this.jwt.signAsync({
       sub: customer.id,
       email: customer.email,
       role: customer.role,
     });
+    const refreshToken = crypto.randomBytes(48).toString('hex');
+    customer.refreshTokenHash = await bcrypt.hash(refreshToken, 10);
+    await this.customerRepo.save(customer);
 
     return {
       access_token: token,
+      refresh_token: refreshToken,
       user: {
         id: customer.id,
         email: customer.email,
@@ -121,6 +129,27 @@ export class CustomerAuthService {
         lastName: customer.lastName,
       },
     };
+  }
+
+  async refreshToken(customerId: string, refreshToken: string) {
+    const customer = await this.customerRepo.findOne({
+      where: { id: customerId },
+    });
+    if (!customer || !customer.refreshTokenHash) {
+      throw new BadRequestException('Invalid refresh token');
+    }
+
+    const valid = await bcrypt.compare(refreshToken, customer.refreshTokenHash);
+    if (!valid) {
+      throw new BadRequestException('Invalid refresh token');
+    }
+
+    return this.issueTokens(customer);
+  }
+
+  async logout(customerId: string) {
+    await this.customerRepo.update({ id: customerId }, { refreshTokenHash: null });
+    return { success: true };
   }
 
   async customerGoogleLogin(user: GoogleAuthUser) {

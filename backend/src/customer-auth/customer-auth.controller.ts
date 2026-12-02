@@ -114,5 +114,15 @@ export class CustomerAuthController {
   resetPassword(@Body() dto: CustomerResetPasswordDto) {
     return this.auth.resetPassword(dto.token, dto.password);
   }
+
+  @Post('refresh')
+  refresh(@Body() body: { customerId: string; refreshToken: string }) {
+    return this.auth.refreshToken(body.customerId, body.refreshToken);
+  }
+
+  @Post('logout')
+  logout(@Body() body: { customerId: string }) {
+    return this.auth.logout(body.customerId);
+  }
 }
 

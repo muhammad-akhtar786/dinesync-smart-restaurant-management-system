@@ -53,6 +53,9 @@ export class Customer {
   @Column({ type: 'varchar', length: 20, default: 'ACTIVE' })
   status: 'ACTIVE' | 'SUSPENDED';
 
+  @Column({ type: 'varchar', nullable: true })
+  refreshTokenHash: string | null;
+
   @CreateDateColumn()
   createdAt: Date;
 
