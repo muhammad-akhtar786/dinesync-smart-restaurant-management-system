@@ -94,29 +94,65 @@ describe('AdminJwtStrategy', () => {
     ).rejects.toThrow(new UnauthorizedException('User role is not assigned'));
   });
 
-  it('should return authenticated user context for active, verified user', async () => {
+  it('should return authenticated user context with permissions reloaded from DB', async () => {
     userRepo.findOne.mockResolvedValue({
       id: 'user-1',
       email: 'super@test.com',
       status: UserStatus.ACTIVE,
       isEmailVerified: true,
       restaurantId: 'system',
-      role: { code: 'SUPER_ADMIN' },
-    } as Users);
+      role: {
+        code: 'SUPER_ADMIN',
+        rolePermissions: [
+          { permission: { code: 'admin:create' } },
+          { permission: { code: 'admin:read' } },
+        ],
+      },
+    } as unknown as Users);
 
     const result = await strategy.validate({
       sub: 'user-1',
       email: 'super@test.com',
-      permissions: ['admin:create'],
+      permissions: ['admin:create', 'revoked:permission'],
     });
 
+    expect(userRepo.findOne).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      relations: [
+        'role',
+        'role.rolePermissions',
+        'role.rolePermissions.permission',
+      ],
+    });
     expect(result).toEqual({
       sub: 'user-1',
       userId: 'user-1',
       email: 'super@test.com',
       role: 'SUPER_ADMIN',
-      permissions: ['admin:create'],
+      permissions: ['admin:create', 'admin:read'],
       restaurantId: 'system',
     });
+  });
+
+  it('should drop revoked permissions even if still present in JWT payload', async () => {
+    userRepo.findOne.mockResolvedValue({
+      id: 'user-2',
+      email: 'waiter@test.com',
+      status: UserStatus.ACTIVE,
+      isEmailVerified: true,
+      restaurantId: 'rest-1',
+      role: {
+        code: 'WAITER',
+        rolePermissions: [],
+      },
+    } as unknown as Users);
+
+    const result = await strategy.validate({
+      sub: 'user-2',
+      email: 'waiter@test.com',
+      permissions: ['order:read', 'order:update_status'],
+    });
+
+    expect(result.permissions).toEqual([]);
   });
 });

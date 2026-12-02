@@ -31,10 +31,14 @@ export class AdminJwtStrategy extends PassportStrategy(Strategy, 'admin-jwt') {
   }
 
   async validate(payload: AdminJwtPayload) {
-    // Check if user still exists and is ACTIVE
+    // Check if user still exists and is ACTIVE, and reload role permissions from DB
     const user = await this.userRepo.findOne({
       where: { id: payload.sub },
-      relations: ['role'],
+      relations: [
+        'role',
+        'role.rolePermissions',
+        'role.rolePermissions.permission',
+      ],
     });
 
     if (!user) {
@@ -63,12 +67,16 @@ export class AdminJwtStrategy extends PassportStrategy(Strategy, 'admin-jwt') {
       throw new UnauthorizedException('User role is not assigned');
     }
 
+    const permissions = (user.role.rolePermissions ?? [])
+      .map((rp) => rp.permission?.code)
+      .filter((code): code is string => Boolean(code));
+
     return {
       sub: payload.sub,
       userId: payload.sub,
       email: payload.email,
       role: user.role.code,
-      permissions: payload.permissions || [],
+      permissions,
       restaurantId: user.restaurantId,
     };
   }
