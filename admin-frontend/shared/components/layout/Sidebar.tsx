@@ -66,8 +66,9 @@ export const Sidebar: React.FC = () => {
 
       {/* Navigation - Scrollable context */}
       <nav className="flex-1 space-y-2 flex flex-col items-center lg:items-stretch overflow-y-auto no-scrollbar pb-4">
-        {/* Admin menu items - only show for ADMIN role */}
-        {user?.role?.toUpperCase() === "ADMIN" &&
+        {/* Admin & Manager menu items */}
+        {(user?.role?.toUpperCase() === "ADMIN" ||
+          user?.role?.toUpperCase() === "MANAGER") &&
           menuItems.map((item) => {
             const Icon = item.icon;
             const isActive = pathname === item.href;
