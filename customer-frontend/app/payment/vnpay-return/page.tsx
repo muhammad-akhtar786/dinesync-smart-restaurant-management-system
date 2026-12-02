@@ -37,11 +37,13 @@ function VNPayReturnContent() {
                     const storedOrderIdsStr = localStorage.getItem("vnpay_order_ids");
                     const storedOrderIds: string[] = storedOrderIdsStr ? JSON.parse(storedOrderIdsStr) : [];
                     const backendOrderIds = response.orderIds || [];
+                    const backendCustomOrderIds = response.customOrderIds || [];
 
                     const allPaidIds = Array.from(new Set([
                         ...backendOrderIds,
+                        ...backendCustomOrderIds,
                         ...storedOrderIds
-                    ])).map(id => id.toLowerCase().replace(/[^a-z0-9]/g, ''));
+                    ])).map(id => String(id).toLowerCase().replace(/[^a-z0-9]/g, ''));
 
                     if (allPaidIds.length > 0) {
                         for (let i = 0; i < sessionStorage.length; i++) {
