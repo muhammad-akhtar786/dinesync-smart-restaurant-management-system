@@ -1,6 +1,7 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Order } from '../order/entities/order.entity';
+import { PaymentTransaction } from './entities/payment-transaction.entity';
 import { Table } from '../table/entities/table.entity';
 import { MenuItem } from '../menu/entities/menu-item.entity';
 import { AdminAuditLog } from '../admin-auth/entities/admin-audit-log.schema';
@@ -22,6 +23,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
   imports: [
     TypeOrmModule.forFeature([
       Order,
+      PaymentTransaction,
       Table,
       MenuItem,
       AdminAuditLog,
