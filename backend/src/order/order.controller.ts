@@ -454,6 +454,34 @@ export class OrderController {
     }
   }
 
+  @Delete('by-orderId/:orderId')
+  @OrderAccess({
+    allowGuest: false,
+    roles: ['SUPER_ADMIN', 'ADMIN'],
+    ownership: 'order-by-orderId',
+  })
+  async deleteByOrderId(@Param('orderId') orderId: string) {
+    try {
+      await this.orderService.deleteByOrderId(orderId);
+      return {
+        success: true,
+        message: 'Order deleted successfully',
+      };
+    } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
+      throw new HttpException(
+        {
+          success: false,
+          message: 'Failed to delete order',
+          error: error instanceof Error ? error.message : 'Unknown error',
+        },
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+  }
+
   @Delete(':id')
   @OrderAccess({
     allowGuest: false,

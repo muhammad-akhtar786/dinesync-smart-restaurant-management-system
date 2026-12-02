@@ -61,8 +61,12 @@ export async function markAsPaid(
   return response.data;
 }
 
-export async function deleteOrder(orderId: string): Promise<void> {
-  await apiClient.delete(`/api/order/${orderId}`);
+export async function deleteOrder(orderId: string | number): Promise<void> {
+  const idStr = String(orderId).trim();
+  const path = /^\d+$/.test(idStr)
+    ? `/api/orders/${idStr}`
+    : `/api/orders/by-orderId/${idStr}`;
+  await apiClient.delete(path);
 }
 
 export async function getMyAssignedTables(): Promise<Table[]> {

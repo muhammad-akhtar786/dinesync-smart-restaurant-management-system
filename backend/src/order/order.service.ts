@@ -315,6 +315,13 @@ export class OrderService {
     await this.orderRepository.save(order);
   }
 
+  async deleteByOrderId(orderId: string): Promise<void> {
+    const order = await this.findByOrderId(orderId);
+    order.isDeleted = true;
+
+    await this.orderRepository.save(order);
+  }
+
   async getOrderHistory(
     customerId: string,
     restaurantId?: string,

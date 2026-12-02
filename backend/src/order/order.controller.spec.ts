@@ -42,6 +42,7 @@ describe('OrderController (Authentication & Ownership)', () => {
     requestBill: jest.Mock;
     requestBillByOrderId: jest.Mock;
     delete: jest.Mock;
+    deleteByOrderId: jest.Mock;
     getAllOrders: jest.Mock;
     getTotalRevenue: jest.Mock;
   };
@@ -265,6 +266,7 @@ describe('OrderController (Authentication & Ownership)', () => {
         Promise.resolve(ordersByOrderId[orderId] ?? cust1Order),
       ),
       delete: jest.fn(() => Promise.resolve()),
+      deleteByOrderId: jest.fn(() => Promise.resolve()),
       getAllOrders: jest.fn(() => Promise.resolve([cust1Order])),
       getTotalRevenue: jest.fn(() => Promise.resolve(120)),
     };
@@ -591,6 +593,14 @@ describe('OrderController (Authentication & Ownership)', () => {
         .delete('/api/orders/1')
         .set('Authorization', `Bearer ${adminRest1}`)
         .expect(200);
+
+      await request(app.getHttpServer())
+        .delete('/api/orders/by-orderId/order-cust-1')
+        .set('Authorization', `Bearer ${adminRest1}`)
+        .expect(200);
+      expect(mockOrderService.deleteByOrderId).toHaveBeenCalledWith(
+        'order-cust-1',
+      );
 
       // Admin of rest-2 cannot read, update, mark-paid, delete, or view table of rest-1
       await request(app.getHttpServer())
