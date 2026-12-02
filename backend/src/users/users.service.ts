@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
@@ -9,6 +10,8 @@ import { Users, UserStatus } from './entities/user.schema';
 import { Role } from './entities/role.schema';
 import { UserCredentials } from './entities/user-credentials.schema';
 import { Table } from '../table/entities/table.entity';
+import { Customer } from '../customer-auth/entities/customer.schema';
+import { Order } from '../order/entities/order.entity';
 import { CreateWaiterDto } from './dto/create-waiter.dto';
 import { UpdateWaiterDto } from './dto/update-waiter.dto';
 import { CreateKitchenStaffDto } from './dto/create-kitchen-staff.dto';
@@ -43,6 +46,12 @@ export class UsersService {
     @InjectRepository(Table)
     private readonly tableRepo: Repository<Table>,
     private dataSource: DataSource,
+    @Optional()
+    @InjectRepository(Customer)
+    private readonly customerRepo?: Repository<Customer>,
+    @Optional()
+    @InjectRepository(Order)
+    private readonly orderRepo?: Repository<Order>,
   ) {}
 
   private assertRestaurantContext(restaurantId?: string): string {
@@ -486,6 +495,162 @@ export class UsersService {
       { id, restaurantId: scopedRestaurantId },
       { status: newStatus },
     );
+  }
+
+  // ============= CUSTOMER MANAGEMENT METHODS =============
+
+  async getCustomers(
+    restaurantId: string,
+    filters?: { search?: string; status?: 'ACTIVE' | 'SUSPENDED' },
+  ) {
+    const scopedRestaurantId = this.assertRestaurantContext(restaurantId);
+    if (!this.customerRepo || !this.orderRepo) {
+      return [];
+    }
+
+    const qb = this.customerRepo
+      .createQueryBuilder('customer')
+      .innerJoin(
+        Order,
+        'ord',
+        'ord.customer_id = customer.id AND ord.restaurantId = :restaurantId AND ord.isDeleted = false',
+        { restaurantId: scopedRestaurantId },
+      )
+      .select([
+        'customer.id AS id',
+        'customer.email AS email',
+        'customer.firstName AS "firstName"',
+        'customer.lastName AS "lastName"',
+        'customer.phoneNumber AS "phoneNumber"',
+        'customer.isEmailVerified AS "isEmailVerified"',
+        'customer.status AS status',
+        'customer.createdAt AS "createdAt"',
+      ])
+      .addSelect('COUNT(ord.id)', 'ordersCount')
+      .addSelect('COALESCE(SUM(ord.total), 0)', 'totalSpent')
+      .addSelect('MAX(ord.createdAt)', 'lastOrderAt')
+      .groupBy('customer.id')
+      .orderBy('MAX(ord.createdAt)', 'DESC');
+
+    if (filters?.status) {
+      qb.andWhere('customer.status = :status', { status: filters.status });
+    }
+
+    if (filters?.search?.trim()) {
+      const search = `%${filters.search.trim().toLowerCase()}%`;
+      qb.andWhere(
+        '(LOWER(customer.email) LIKE :search OR LOWER(COALESCE(customer.firstName, \'\')) LIKE :search OR LOWER(COALESCE(customer.lastName, \'\')) LIKE :search)',
+        { search },
+      );
+    }
+
+    const rows = await qb.getRawMany();
+    return rows.map((row) => ({
+      id: row.id,
+      email: row.email,
+      firstName: row.firstName,
+      lastName: row.lastName,
+      fullName:
+        `${row.firstName || ''} ${row.lastName || ''}`.trim() || row.email,
+      phoneNumber: row.phoneNumber,
+      isEmailVerified: Boolean(row.isEmailVerified),
+      status: row.status || 'ACTIVE',
+      createdAt: row.createdAt,
+      ordersCount: Number(row.ordersCount) || 0,
+      totalSpent: Number(row.totalSpent) || 0,
+      lastOrderAt: row.lastOrderAt,
+    }));
+  }
+
+  async getCustomerById(customerId: string, restaurantId: string) {
+    const scopedRestaurantId = this.assertRestaurantContext(restaurantId);
+    if (!this.customerRepo || !this.orderRepo) {
+      throw new NotFoundException('Customer not found');
+    }
+
+    const orders = await this.orderRepo.find({
+      where: {
+        customer_id: customerId,
+        restaurantId: scopedRestaurantId,
+        isDeleted: false,
+      },
+      order: { createdAt: 'DESC' },
+      take: 25,
+    });
+
+    if (orders.length === 0) {
+      throw new NotFoundException('Customer not found in this restaurant');
+    }
+
+    const customer = await this.customerRepo.findOne({
+      where: { id: customerId },
+    });
+
+    if (!customer) {
+      throw new NotFoundException('Customer not found');
+    }
+
+    const totalSpent = orders.reduce(
+      (sum, o) => sum + (Number(o.total) || 0),
+      0,
+    );
+
+    return {
+      id: customer.id,
+      email: customer.email,
+      firstName: customer.firstName,
+      lastName: customer.lastName,
+      fullName:
+        `${customer.firstName || ''} ${customer.lastName || ''}`.trim() ||
+        customer.email,
+      phoneNumber: customer.phoneNumber,
+      isEmailVerified: customer.isEmailVerified,
+      status: customer.status || 'ACTIVE',
+      createdAt: customer.createdAt,
+      ordersCount: orders.length,
+      totalSpent,
+      recentOrders: orders.map((o) => ({
+        id: o.id,
+        orderId: o.orderId,
+        tableNumber: o.tableNumber,
+        status: o.status,
+        total: Number(o.total) || 0,
+        isPaid: o.isPaid,
+        createdAt: o.createdAt,
+      })),
+    };
+  }
+
+  async toggleCustomerStatus(customerId: string, restaurantId: string) {
+    const scopedRestaurantId = this.assertRestaurantContext(restaurantId);
+    if (!this.customerRepo || !this.orderRepo) {
+      throw new NotFoundException('Customer not found');
+    }
+
+    const hasRestaurantOrder = await this.orderRepo.findOne({
+      where: {
+        customer_id: customerId,
+        restaurantId: scopedRestaurantId,
+        isDeleted: false,
+      },
+    });
+
+    if (!hasRestaurantOrder) {
+      throw new NotFoundException('Customer not found in this restaurant');
+    }
+
+    const customer = await this.customerRepo.findOne({
+      where: { id: customerId },
+    });
+    if (!customer) {
+      throw new NotFoundException('Customer not found');
+    }
+
+    const newStatus =
+      customer.status === 'SUSPENDED' ? 'ACTIVE' : 'SUSPENDED';
+    await this.customerRepo.update(customerId, { status: newStatus });
+
+    return { id: customerId, status: newStatus };
   }
 }
 

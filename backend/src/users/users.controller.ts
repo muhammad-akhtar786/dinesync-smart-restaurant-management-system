@@ -7,6 +7,7 @@ import {
   Patch,
   Body,
   Param,
+  Query,
   UseGuards,
   HttpCode,
   HttpStatus,
@@ -141,6 +142,40 @@ export class UsersController {
   ) {
     await this.usersService.suspendKitchenStaff(id, user.restaurantId);
     return { message: 'Kitchen staff status updated successfully' };
+  }
+
+  // ============= CUSTOMER MANAGEMENT ENDPOINTS =============
+
+  @Get('customers')
+  @RequirePermission('user:read')
+  async getCustomers(
+    @CurrentUser() user: AuthUser,
+    @Query('search') search?: string,
+    @Query('status') status?: 'ACTIVE' | 'SUSPENDED',
+  ) {
+    return this.usersService.getCustomers(user.restaurantId, {
+      search,
+      status,
+    });
+  }
+
+  @Get('customers/:id')
+  @RequirePermission('user:read')
+  async getCustomerById(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.usersService.getCustomerById(id, user.restaurantId);
+  }
+
+  @Patch('customers/:id/suspend')
+  @RequirePermission('user:update')
+  @HttpCode(HttpStatus.OK)
+  async toggleCustomerStatus(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.usersService.toggleCustomerStatus(id, user.restaurantId);
   }
 }
 

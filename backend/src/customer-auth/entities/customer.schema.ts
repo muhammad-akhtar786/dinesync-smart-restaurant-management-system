@@ -1,4 +1,10 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
 
 @Entity()
 export class Customer {
@@ -43,4 +49,13 @@ export class Customer {
 
   @Column({ nullable: true })
   emailVerifiedAt: Date;
+
+  @Column({ type: 'varchar', length: 20, default: 'ACTIVE' })
+  status: 'ACTIVE' | 'SUSPENDED';
+
+  @CreateDateColumn()
+  createdAt: Date;
+
+  @UpdateDateColumn()
+  updatedAt: Date;
 }

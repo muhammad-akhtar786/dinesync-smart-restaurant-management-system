@@ -5,6 +5,8 @@ import { Users, UserStatus } from './entities/user.schema';
 import { UserCredentials } from './entities/user-credentials.schema';
 import { Role } from './entities/role.schema';
 import { Table } from '../table/entities/table.entity';
+import { Customer } from '../customer-auth/entities/customer.schema';
+import { Order } from '../order/entities/order.entity';
 
 describe('UsersService', () => {
   let service: UsersService;
@@ -12,6 +14,8 @@ describe('UsersService', () => {
   let credentialsRepo: jest.Mocked<Repository<UserCredentials>>;
   let roleRepo: jest.Mocked<Repository<Role>>;
   let tableRepo: jest.Mocked<Repository<Table>>;
+  let customerRepo: jest.Mocked<Repository<Customer>>;
+  let orderRepo: jest.Mocked<Repository<Order>>;
   let dataSource: { createQueryRunner: jest.Mock };
   let queryRunner: {
     connect: jest.Mock;
@@ -59,12 +63,25 @@ describe('UsersService', () => {
       createQueryRunner: jest.fn().mockReturnValue(queryRunner),
     };
 
+    customerRepo = {
+      findOne: jest.fn(),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+      createQueryBuilder: jest.fn(),
+    } as unknown as jest.Mocked<Repository<Customer>>;
+
+    orderRepo = {
+      find: jest.fn().mockResolvedValue([]),
+      findOne: jest.fn(),
+    } as unknown as jest.Mocked<Repository<Order>>;
+
     service = new UsersService(
       usersRepo,
       credentialsRepo,
       roleRepo,
       tableRepo,
       dataSource as unknown as DataSource,
+      customerRepo,
+      orderRepo,
     );
   });
 
@@ -176,5 +193,50 @@ describe('UsersService', () => {
       { waiter_id: 'waiter-1', restaurantId: 'rest-1' },
       { waiter_id: null },
     );
+  });
+
+  it('returns customer details scoped to restaurant orders and toggles customer status', async () => {
+    orderRepo.find.mockResolvedValue([
+      {
+        id: 1,
+        orderId: 'ORD-1',
+        tableNumber: 'T1',
+        status: 'completed',
+        total: 50,
+        isPaid: true,
+        createdAt: new Date(),
+      } as unknown as Order,
+    ]);
+    customerRepo.findOne.mockResolvedValue({
+      id: 'cust-1',
+      email: 'cust@test.com',
+      firstName: 'Alice',
+      lastName: 'Smith',
+      status: 'ACTIVE',
+      isEmailVerified: true,
+    } as Customer);
+
+    const detail = await service.getCustomerById('cust-1', 'rest-1');
+    expect(detail.ordersCount).toBe(1);
+    expect(detail.totalSpent).toBe(50);
+
+    orderRepo.findOne.mockResolvedValue({ id: 1 } as Order);
+    const toggled = await service.toggleCustomerStatus('cust-1', 'rest-1');
+    expect(toggled).toEqual({ id: 'cust-1', status: 'SUSPENDED' });
+    expect(customerRepo.update).toHaveBeenCalledWith('cust-1', {
+      status: 'SUSPENDED',
+    });
+  });
+
+  it('rejects customer detail or status toggle for customers without orders in restaurant', async () => {
+    orderRepo.find.mockResolvedValue([]);
+    await expect(
+      service.getCustomerById('cust-other', 'rest-1'),
+    ).rejects.toThrow(NotFoundException);
+
+    orderRepo.findOne.mockResolvedValue(null);
+    await expect(
+      service.toggleCustomerStatus('cust-other', 'rest-1'),
+    ).rejects.toThrow(NotFoundException);
   });
 });

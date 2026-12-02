@@ -42,6 +42,10 @@ export class CustomerJwtStrategy extends PassportStrategy(
       throw new UnauthorizedException('Customer no longer exists');
     }
 
+    if (customer.status === 'SUSPENDED') {
+      throw new UnauthorizedException('Your account has been suspended');
+    }
+
     return {
       sub: payload.sub,
       userId: payload.sub,
