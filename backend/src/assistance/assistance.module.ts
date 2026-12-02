@@ -8,6 +8,7 @@ import { TableModule } from '../table/table.module';
 import { AdminAuthModule } from '../admin-auth/admin-auth.module';
 import { CustomerAuthModule } from '../customer-auth/customer-auth.module';
 import { OrderModule } from '../order/order.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { OrderModule } from '../order/order.module';
     AdminAuthModule,
     CustomerAuthModule,
     OrderModule,
+    NotificationsModule,
   ],
   controllers: [AssistanceController],
   providers: [AssistanceService],

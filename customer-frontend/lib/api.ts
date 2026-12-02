@@ -497,3 +497,45 @@ export const vnpayApi = {
       method: "GET",
     }),
 };
+
+export interface CustomerNotificationItem {
+  id: string;
+  type: string;
+  title: string;
+  message: string;
+  orderId?: string | null;
+  assistanceRequestId?: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export const notificationsApi = {
+  getAll: (authToken?: string, tableToken?: string) =>
+    apiRequest<{
+      success: boolean;
+      data: CustomerNotificationItem[];
+      unreadCount: number;
+    }>("/api/notifications", {
+      method: "GET",
+      cache: "no-store",
+      headers: getOrderAuthHeaders(authToken, tableToken),
+    }),
+
+  markAsRead: (id: string, authToken?: string, tableToken?: string) =>
+    apiRequest<{ success: boolean; data: CustomerNotificationItem }>(
+      `/api/notifications/${id}/read`,
+      {
+        method: "PUT",
+        headers: getOrderAuthHeaders(authToken, tableToken),
+      },
+    ),
+
+  markAllAsRead: (authToken?: string, tableToken?: string) =>
+    apiRequest<{ success: boolean; message: string }>(
+      "/api/notifications/read-all",
+      {
+        method: "PUT",
+        headers: getOrderAuthHeaders(authToken, tableToken),
+      },
+    ),
+};

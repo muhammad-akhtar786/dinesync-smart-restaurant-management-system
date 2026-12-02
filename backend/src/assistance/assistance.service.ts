@@ -15,6 +15,8 @@ import {
 import { CreateAssistanceDto } from './dto/create-assistance.dto';
 import { Table } from '../table/entities/table.entity';
 import { OrderGateway } from '../order/order.gateway';
+import { NotificationsService } from '../notifications/notifications.service';
+import { CustomerNotificationType } from '../notifications/entities/customer-notification.entity';
 import type {
   OrderAuthContext,
   TableSession,
@@ -29,6 +31,8 @@ export class AssistanceService {
     private readonly tableRepository: Repository<Table>,
     @Optional()
     private readonly orderGateway?: OrderGateway,
+    @Optional()
+    private readonly notificationsService?: NotificationsService,
   ) {}
 
   async createRequest(
@@ -118,6 +122,15 @@ export class AssistanceService {
 
     const saved = await this.assistanceRepository.save(request);
     this.orderGateway?.broadcastAssistanceUpdated(saved);
+    await this.notificationsService?.createNotification({
+      customerId: saved.customerId,
+      tableId: saved.tableId,
+      restaurantId: saved.restaurantId,
+      assistanceRequestId: saved.id,
+      type: CustomerNotificationType.ASSISTANCE_ACKNOWLEDGED,
+      title: 'Assistance On The Way',
+      message: `A staff member acknowledged your request for Table ${saved.tableNumber || ''}.`.trim(),
+    });
     return saved;
   }
 
@@ -140,6 +153,15 @@ export class AssistanceService {
 
     const saved = await this.assistanceRepository.save(request);
     this.orderGateway?.broadcastAssistanceUpdated(saved);
+    await this.notificationsService?.createNotification({
+      customerId: saved.customerId,
+      tableId: saved.tableId,
+      restaurantId: saved.restaurantId,
+      assistanceRequestId: saved.id,
+      type: CustomerNotificationType.ASSISTANCE_RESOLVED,
+      title: 'Assistance Resolved',
+      message: `Your assistance request for Table ${saved.tableNumber || ''} has been resolved.`.trim(),
+    });
     return saved;
   }
 

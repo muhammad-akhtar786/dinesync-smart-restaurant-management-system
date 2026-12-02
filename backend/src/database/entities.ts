@@ -20,6 +20,7 @@ import { Role } from '../users/entities/role.schema';
 import { UserCredentials } from '../users/entities/user-credentials.schema';
 import { Users } from '../users/entities/user.schema';
 import { AssistanceRequest } from '../assistance/entities/assistance-request.entity';
+import { CustomerNotification } from '../notifications/entities/customer-notification.entity';
 
 export const databaseEntities = [
   Table,
@@ -34,6 +35,7 @@ export const databaseEntities = [
   Review,
   Order,
   AssistanceRequest,
+  CustomerNotification,
   EmailVerificationToken,
   PasswordResetToken,
   AdminEmailVerificationToken,

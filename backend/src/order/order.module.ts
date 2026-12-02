@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Order } from '../order/entities/order.entity';
 import { Table } from '../table/entities/table.entity';
@@ -16,6 +16,7 @@ import { OrderAuthGuard } from './guards/order-auth.guard';
 import { OrderOwnershipGuard } from './guards/order-ownership.guard';
 import { Users } from '../users/entities/user.schema';
 import { Customer } from '../customer-auth/entities/customer.schema';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { Customer } from '../customer-auth/entities/customer.schema';
     TableModule,
     AdminAuthModule,
     CustomerAuthModule,
+    forwardRef(() => NotificationsModule),
   ],
   providers: [
     OrderService,

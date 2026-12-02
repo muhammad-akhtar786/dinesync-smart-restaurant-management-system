@@ -4,6 +4,7 @@ import {
   ConflictException,
   ForbiddenException,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In, Not, IsNull } from 'typeorm';
@@ -13,6 +14,8 @@ import { MenuItem } from '../menu/entities/menu-item.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
 import { OrderGateway } from './order.gateway';
+import { NotificationsService } from '../notifications/notifications.service';
+import { CustomerNotificationType } from '../notifications/entities/customer-notification.entity';
 
 @Injectable()
 export class OrderService {
@@ -26,7 +29,37 @@ export class OrderService {
     @InjectRepository(MenuItem)
     private readonly menuItemRepository: Repository<MenuItem>,
     private readonly orderGateway: OrderGateway,
+    @Optional()
+    private readonly notificationsService?: NotificationsService,
   ) {}
+
+  private async notifyCustomerOrder(
+    order: Order,
+    type: CustomerNotificationType,
+    title: string,
+    message: string,
+  ): Promise<void> {
+    if (!this.notificationsService || !order.restaurantId) {
+      return;
+    }
+    try {
+      await this.notificationsService.createNotification({
+        customerId: order.customer_id,
+        tableId: order.table_id,
+        restaurantId: order.restaurantId,
+        orderId: order.orderId,
+        type,
+        title,
+        message,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Failed to persist customer notification for order ${order.orderId}: ${
+          error instanceof Error ? error.message : 'Unknown error'
+        }`,
+      );
+    }
+  }
 
   async create(
     createOrderDto: CreateOrderDto,
@@ -526,6 +559,13 @@ export class OrderService {
       updatedOrder.status,
     );
 
+    await this.notifyCustomerOrder(
+      updatedOrder,
+      CustomerNotificationType.ORDER_SERVED,
+      'Order Served',
+      `Order ${updatedOrder.orderId} has been served to Table ${updatedOrder.tableNumber || ''}.`.trim(),
+    );
+
     return updatedOrder;
   }
 
@@ -576,6 +616,13 @@ export class OrderService {
         updatedOrder.status,
       );
 
+      await this.notifyCustomerOrder(
+        updatedOrder,
+        CustomerNotificationType.ORDER_ACCEPTED,
+        'Order Accepted',
+        `Your order ${updatedOrder.orderId} was accepted and sent to the kitchen.`,
+      );
+
       return updatedOrder;
     } catch {
       // TypeORM will throw OptimisticLockVersionMismatchError
@@ -612,6 +659,13 @@ export class OrderService {
 
     // Emit WebSocket event
     this.orderGateway.broadcastOrderRejected(orderId, updatedOrder, reason);
+
+    await this.notifyCustomerOrder(
+      updatedOrder,
+      CustomerNotificationType.ORDER_REJECTED,
+      'Order Rejected',
+      `Your order ${updatedOrder.orderId} was rejected${reason ? `: ${reason}` : '.'}`,
+    );
 
     return updatedOrder;
   }
@@ -733,6 +787,22 @@ export class OrderService {
       previousStatus,
       updatedOrder.status,
     );
+
+    if (newStatus === 'preparing') {
+      await this.notifyCustomerOrder(
+        updatedOrder,
+        CustomerNotificationType.ORDER_PREPARING,
+        'Order Preparing',
+        `The kitchen is now preparing your order ${updatedOrder.orderId}.`,
+      );
+    } else if (newStatus === 'ready') {
+      await this.notifyCustomerOrder(
+        updatedOrder,
+        CustomerNotificationType.ORDER_READY,
+        'Order Ready',
+        `Your order ${updatedOrder.orderId} is ready to be served!`,
+      );
+    }
 
     return updatedOrder;
   }
