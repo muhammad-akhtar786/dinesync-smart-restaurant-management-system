@@ -101,6 +101,10 @@ export class CustomerAuthService {
     const validPwd = await bcrypt.compare(dto.password, customer.password);
     if (!validPwd) throw new BadRequestException('Invalid credentials');
 
+    if (!customer.isVerified) {
+      throw new BadRequestException('Please verify your email before logging in');
+    }
+
     const token = await this.jwt.signAsync({
       sub: customer.id,
       email: customer.email,
