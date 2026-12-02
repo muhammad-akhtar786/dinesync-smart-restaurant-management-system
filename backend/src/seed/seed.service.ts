@@ -55,12 +55,6 @@ export class SeedService implements OnApplicationBootstrap {
   }
 
   private async seedRoles() {
-    const existingRoles = await this.roleRepository.count();
-    if (existingRoles > 0) {
-      console.log('⏭️  Roles already seeded, skipping...');
-      return;
-    }
-
     const roles = [
       {
         code: 'SUPER_ADMIN',
@@ -72,6 +66,12 @@ export class SeedService implements OnApplicationBootstrap {
         code: 'ADMIN',
         name: 'Restaurant Admin',
         description: 'Full system access',
+        is_system: true,
+      },
+      {
+        code: 'MANAGER',
+        name: 'Restaurant Manager',
+        description: 'Manage daily restaurant operations, staff, and reports',
         is_system: true,
       },
       {
@@ -88,8 +88,17 @@ export class SeedService implements OnApplicationBootstrap {
       },
     ];
 
-    await this.roleRepository.save(roles);
-    console.log('✓ Seeded 4 roles');
+    const existingRoles = await this.roleRepository.find();
+    const existingCodes = new Set(existingRoles.map((r) => r.code));
+    const missingRoles = roles.filter((r) => !existingCodes.has(r.code));
+
+    if (missingRoles.length === 0) {
+      console.log('⏭️  Roles already seeded, skipping...');
+      return;
+    }
+
+    await this.roleRepository.save(missingRoles);
+    console.log(`✓ Seeded ${missingRoles.length} roles`);
   }
 
   private async seedPermissions() {
@@ -256,6 +265,9 @@ export class SeedService implements OnApplicationBootstrap {
     const adminRole = await this.roleRepository.findOne({
       where: { code: 'ADMIN' },
     });
+    const managerRole = await this.roleRepository.findOne({
+      where: { code: 'MANAGER' },
+    });
     const waiterRole = await this.roleRepository.findOne({
       where: { code: 'WAITER' },
     });
@@ -276,21 +288,53 @@ export class SeedService implements OnApplicationBootstrap {
         codes: superAdminPermissionCodes,
       })
       .getMany();
-    const superAdminMappings = superAdminPermissions.map((permission) => ({
-      role_id: superAdminRole.id,
-      permission_id: permission.id,
-    }));
+    const superAdminMappings = superAdminRole
+      ? superAdminPermissions.map((permission) => ({
+          role_id: superAdminRole.id,
+          permission_id: permission.id,
+        }))
+      : [];
 
     // ADMIN gets all permissions except admin management
     const allPermissions = await this.permissionRepository.find();
-    const adminMappings = allPermissions
-      .filter(
-        (permission) => !superAdminPermissionCodes.includes(permission.code),
-      )
-      .map((permission) => ({
-        role_id: adminRole.id,
-        permission_id: permission.id,
-      }));
+    const adminMappings = adminRole
+      ? allPermissions
+          .filter(
+            (permission) =>
+              !superAdminPermissionCodes.includes(permission.code),
+          )
+          .map((permission) => ({
+            role_id: adminRole.id,
+            permission_id: permission.id,
+          }))
+      : [];
+
+    // MANAGER gets operational, menu, table, order, and report permissions
+    const managerPermissionCodes = [
+      'menu:read',
+      'menu:write',
+      'menu:create',
+      'order:read',
+      'order:create',
+      'order:update_status',
+      'order:cancel',
+      'table:read',
+      'table:write',
+      'table:assign',
+      'report:read',
+    ];
+    const managerPermissions = await this.permissionRepository
+      .createQueryBuilder('permission')
+      .where('permission.code IN (:...codes)', {
+        codes: managerPermissionCodes,
+      })
+      .getMany();
+    const managerMappings = managerRole
+      ? managerPermissions.map((permission) => ({
+          role_id: managerRole.id,
+          permission_id: permission.id,
+        }))
+      : [];
 
     // WAITER gets specific permissions
     const waiterPermissionCodes = [
@@ -305,10 +349,12 @@ export class SeedService implements OnApplicationBootstrap {
       .createQueryBuilder('permission')
       .where('permission.code IN (:...codes)', { codes: waiterPermissionCodes })
       .getMany();
-    const waiterMappings = waiterPermissions.map((permission) => ({
-      role_id: waiterRole.id,
-      permission_id: permission.id,
-    }));
+    const waiterMappings = waiterRole
+      ? waiterPermissions.map((permission) => ({
+          role_id: waiterRole.id,
+          permission_id: permission.id,
+        }))
+      : [];
 
     // KITCHEN gets specific permissions
     const kitchenPermissionCodes = ['order:read', 'order:update_status'];
@@ -318,20 +364,23 @@ export class SeedService implements OnApplicationBootstrap {
         codes: kitchenPermissionCodes,
       })
       .getMany();
-    const kitchenMappings = kitchenPermissions.map((permission) => ({
-      role_id: kitchenRole.id,
-      permission_id: permission.id,
-    }));
+    const kitchenMappings = kitchenRole
+      ? kitchenPermissions.map((permission) => ({
+          role_id: kitchenRole.id,
+          permission_id: permission.id,
+        }))
+      : [];
 
     await this.rolePermissionRepository.save([
       ...superAdminMappings,
       ...adminMappings,
+      ...managerMappings,
       ...waiterMappings,
       ...kitchenMappings,
     ]);
 
     console.log(
-      `✓ Seeded role permissions (SUPER_ADMIN: ${superAdminMappings.length}, ADMIN: ${adminMappings.length}, WAITER: ${waiterMappings.length}, KITCHEN: ${kitchenMappings.length})`,
+      `✓ Seeded role permissions (SUPER_ADMIN: ${superAdminMappings.length}, ADMIN: ${adminMappings.length}, MANAGER: ${managerMappings.length}, WAITER: ${waiterMappings.length}, KITCHEN: ${kitchenMappings.length})`,
     );
   }
 
