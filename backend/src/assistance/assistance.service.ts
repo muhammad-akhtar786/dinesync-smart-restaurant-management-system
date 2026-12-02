@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -13,6 +14,7 @@ import {
 } from './entities/assistance-request.entity';
 import { CreateAssistanceDto } from './dto/create-assistance.dto';
 import { Table } from '../table/entities/table.entity';
+import { OrderGateway } from '../order/order.gateway';
 import type {
   OrderAuthContext,
   TableSession,
@@ -25,6 +27,8 @@ export class AssistanceService {
     private readonly assistanceRepository: Repository<AssistanceRequest>,
     @InjectRepository(Table)
     private readonly tableRepository: Repository<Table>,
+    @Optional()
+    private readonly orderGateway?: OrderGateway,
   ) {}
 
   async createRequest(
@@ -69,7 +73,9 @@ export class AssistanceService {
       status: AssistanceRequestStatus.PENDING,
     });
 
-    return this.assistanceRepository.save(request);
+    const saved = await this.assistanceRepository.save(request);
+    this.orderGateway?.broadcastAssistanceRequested(saved);
+    return saved;
   }
 
   async getRestaurantRequests(
@@ -110,7 +116,9 @@ export class AssistanceService {
       request.acknowledgedAt = new Date();
     }
 
-    return this.assistanceRepository.save(request);
+    const saved = await this.assistanceRepository.save(request);
+    this.orderGateway?.broadcastAssistanceUpdated(saved);
+    return saved;
   }
 
   async resolveRequest(
@@ -130,7 +138,9 @@ export class AssistanceService {
       request.resolvedAt = new Date();
     }
 
-    return this.assistanceRepository.save(request);
+    const saved = await this.assistanceRepository.save(request);
+    this.orderGateway?.broadcastAssistanceUpdated(saved);
+    return saved;
   }
 
   private async findScopedRequestOrThrow(

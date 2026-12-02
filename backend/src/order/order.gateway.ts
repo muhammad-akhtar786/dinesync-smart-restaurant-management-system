@@ -22,6 +22,10 @@ import { TableService } from '../table/table.service';
 import { UserStatus, Users } from '../users/entities/user.schema';
 import { Order } from './entities/order.entity';
 import { OrderService } from './order.service';
+import {
+  AssistanceRequest,
+  AssistanceRequestStatus,
+} from '../assistance/entities/assistance-request.entity';
 
 type SocketAuth =
   | {
@@ -423,6 +427,53 @@ export class OrderGateway implements OnGatewayConnection, OnGatewayDisconnect {
       this.logger.warn(
         `[OrderGateway] Order ${order.orderId} has no restaurant ID; broadcast skipped`,
       );
+    }
+  }
+
+  broadcastAssistanceRequested(request: AssistanceRequest): void {
+    if (!this.server || !request.restaurantId) {
+      return;
+    }
+    const payload = {
+      id: request.id,
+      request,
+      tableId: request.tableId,
+      tableNumber: request.tableNumber,
+      restaurantId: request.restaurantId,
+      type: request.type,
+      status: request.status,
+      timestamp: new Date().toISOString(),
+    };
+    this.server
+      .to([`restaurant-${request.restaurantId}`, `table-${request.tableId}`])
+      .emit('assistance:requested', payload);
+  }
+
+  broadcastAssistanceUpdated(request: AssistanceRequest): void {
+    if (!this.server || !request.restaurantId) {
+      return;
+    }
+    const rooms = [
+      `restaurant-${request.restaurantId}`,
+      `table-${request.tableId}`,
+    ];
+    const payload = {
+      id: request.id,
+      request,
+      tableId: request.tableId,
+      tableNumber: request.tableNumber,
+      restaurantId: request.restaurantId,
+      status: request.status,
+      timestamp: new Date().toISOString(),
+    };
+
+    this.server.to(rooms).emit('assistance:updated', payload);
+
+    if (request.status === AssistanceRequestStatus.ACKNOWLEDGED) {
+      this.server.to(rooms).emit('assistance:acknowledged', payload);
+    } else if (request.status === AssistanceRequestStatus.RESOLVED) {
+      this.server.to(rooms).emit('assistance:resolved', payload);
+      this.server.to(rooms).emit('assistance:cleared', payload);
     }
   }
 }

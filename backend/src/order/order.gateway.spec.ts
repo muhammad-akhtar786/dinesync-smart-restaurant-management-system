@@ -150,4 +150,45 @@ describe('OrderGateway access control', () => {
     await gateway.handleSubscribe(socket, { orderId: 'order-1' });
     expect(socket.join).toHaveBeenCalledWith('order-order-1');
   });
+
+  it('broadcasts assistance:requested and clears on resolve', () => {
+    const emit = jest.fn();
+    gateway.server = {
+      to: jest.fn().mockReturnValue({ emit }),
+    } as any;
+
+    const req = {
+      id: 'assist-1',
+      restaurantId: 'restaurant-1',
+      tableId: 'table-1',
+      tableNumber: 'T1',
+      type: 'CALL_WAITER',
+      status: 'PENDING',
+    } as any;
+
+    gateway.broadcastAssistanceRequested(req);
+    expect(gateway.server.to).toHaveBeenCalledWith([
+      'restaurant-restaurant-1',
+      'table-table-1',
+    ]);
+    expect(emit).toHaveBeenCalledWith(
+      'assistance:requested',
+      expect.objectContaining({ id: 'assist-1', tableNumber: 'T1' }),
+    );
+
+    emit.mockClear();
+    gateway.broadcastAssistanceUpdated({ ...req, status: 'RESOLVED' });
+    expect(emit).toHaveBeenCalledWith(
+      'assistance:updated',
+      expect.objectContaining({ id: 'assist-1', status: 'RESOLVED' }),
+    );
+    expect(emit).toHaveBeenCalledWith(
+      'assistance:resolved',
+      expect.objectContaining({ id: 'assist-1', status: 'RESOLVED' }),
+    );
+    expect(emit).toHaveBeenCalledWith(
+      'assistance:cleared',
+      expect.objectContaining({ id: 'assist-1', status: 'RESOLVED' }),
+    );
+  });
 });
