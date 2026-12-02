@@ -45,7 +45,15 @@ export class UsersService {
     private dataSource: DataSource,
   ) {}
 
+  private assertRestaurantContext(restaurantId?: string): string {
+    if (!restaurantId) {
+      throw new BadRequestException('Restaurant context is required');
+    }
+    return restaurantId;
+  }
+
   async getWaiters(restaurantId: string) {
+    const scopedRestaurantId = this.assertRestaurantContext(restaurantId);
     // Get all waiters with their assigned tables count
     const waiters = await this.usersRepository
       .createQueryBuilder('user')
@@ -54,9 +62,12 @@ export class UsersService {
         Table,
         'table',
         'table.waiter_id = user.id AND table.restaurantId = :restaurantId',
-        { restaurantId },
+        { restaurantId: scopedRestaurantId },
       )
       .where('role.code = :roleCode', { roleCode: 'WAITER' })
+      .andWhere('user.restaurantId = :restaurantId', {
+        restaurantId: scopedRestaurantId,
+      })
       .andWhere('user.status IN (:...statuses)', {
         statuses: [UserStatus.ACTIVE, UserStatus.SUSPENDED],
       })
@@ -95,12 +106,21 @@ export class UsersService {
     }));
   }
 
-  async getWaiterById(id: string): Promise<StaffDetails> {
+  async getWaiterById(id: string, restaurantId: string): Promise<StaffDetails> {
+    const scopedRestaurantId = this.assertRestaurantContext(restaurantId);
     const result = await this.usersRepository
       .createQueryBuilder('user')
       .leftJoin('user.role', 'role')
-      .leftJoin(Table, 'table', 'table.waiter_id = user.id')
+      .leftJoin(
+        Table,
+        'table',
+        'table.waiter_id = user.id AND table.restaurantId = :restaurantId',
+        { restaurantId: scopedRestaurantId },
+      )
       .where('user.id = :id', { id })
+      .andWhere('user.restaurantId = :restaurantId', {
+        restaurantId: scopedRestaurantId,
+      })
       .andWhere('role.code = :roleCode', { roleCode: 'WAITER' })
       .select([
         'user.id',
@@ -142,8 +162,13 @@ export class UsersService {
     };
   }
 
-  async createWaiter(dto: CreateWaiterDto): Promise<Users> {
-    // Check if email already exists
+  private async createStaffMember(
+    dto: CreateWaiterDto | CreateKitchenStaffDto,
+    roleCode: 'WAITER' | 'KITCHEN',
+    restaurantId: string,
+  ): Promise<Users> {
+    const scopedRestaurantId = this.assertRestaurantContext(restaurantId);
+
     const exists = await this.usersRepository.findOne({
       where: { email: dto.email },
     });
@@ -151,32 +176,29 @@ export class UsersService {
       throw new BadRequestException('Email already exists');
     }
 
-    // Get WAITER role
-    const waiterRole = await this.roleRepo.findOne({
-      where: { code: 'WAITER' },
+    const role = await this.roleRepo.findOne({
+      where: { code: roleCode },
     });
-    if (!waiterRole) {
-      throw new BadRequestException('WAITER role not found');
+    if (!role) {
+      throw new BadRequestException(`${roleCode} role not found`);
     }
 
-    // Create user and credentials in transaction
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
 
     try {
-      // Create user
       const user = this.usersRepository.create({
         email: dto.email,
         full_name: dto.full_name,
         avatar_url: dto.avatar_url,
-        role_id: waiterRole.id,
+        role_id: role.id,
+        restaurantId: scopedRestaurantId,
         status: UserStatus.ACTIVE,
-        isEmailVerified: true, // Waiter accounts are pre-verified by admin
+        isEmailVerified: true, // Staff accounts are pre-verified by admin
       });
       await queryRunner.manager.save(user);
 
-      // Create credentials
       const passwordHash = await UserCredentials.hashPassword(dto.password);
       const credentials = this.credentialsRepo.create({
         user_id: user.id,
@@ -187,7 +209,6 @@ export class UsersService {
 
       await queryRunner.commitTransaction();
 
-      // Return user with role
       return this.usersRepository.findOne({
         where: { id: user.id },
         relations: ['role'],
@@ -200,19 +221,40 @@ export class UsersService {
     }
   }
 
-  async updateWaiter(id: string, dto: UpdateWaiterDto): Promise<Users> {
-    // Check if waiter exists
-    const waiter = await this.usersRepository.findOne({
-      where: { id },
+  private async findScopedStaffOrThrow(
+    id: string,
+    roleCode: 'WAITER' | 'KITCHEN',
+    restaurantId: string,
+    notFoundMessage: string,
+  ): Promise<Users> {
+    const scopedRestaurantId = this.assertRestaurantContext(restaurantId);
+    const staff = await this.usersRepository.findOne({
+      where: { id, restaurantId: scopedRestaurantId },
       relations: ['role'],
     });
 
-    if (!waiter || waiter.role.code !== 'WAITER') {
-      throw new NotFoundException('Waiter not found');
+    if (!staff || staff.role?.code !== roleCode) {
+      throw new NotFoundException(notFoundMessage);
     }
 
-    // Check if email is being changed and if it already exists
-    if (dto.email && dto.email !== waiter.email) {
+    return staff;
+  }
+
+  private async updateStaffMember(
+    id: string,
+    dto: UpdateWaiterDto | UpdateKitchenStaffDto,
+    roleCode: 'WAITER' | 'KITCHEN',
+    restaurantId: string,
+    notFoundMessage: string,
+  ): Promise<Users> {
+    const staff = await this.findScopedStaffOrThrow(
+      id,
+      roleCode,
+      restaurantId,
+      notFoundMessage,
+    );
+
+    if (dto.email && dto.email !== staff.email) {
       const emailExists = await this.usersRepository.findOne({
         where: { email: dto.email },
       });
@@ -221,12 +263,10 @@ export class UsersService {
       }
     }
 
-    // Update user fields
-    if (dto.email) waiter.email = dto.email;
-    if (dto.full_name) waiter.full_name = dto.full_name;
-    if (dto.avatar_url !== undefined) waiter.avatar_url = dto.avatar_url;
+    if (dto.email) staff.email = dto.email;
+    if (dto.full_name) staff.full_name = dto.full_name;
+    if (dto.avatar_url !== undefined) staff.avatar_url = dto.avatar_url;
 
-    // Update password if provided
     if (dto.password) {
       const passwordHash = await UserCredentials.hashPassword(dto.password);
       await this.credentialsRepo.update(
@@ -238,53 +278,80 @@ export class UsersService {
       );
     }
 
-    // Save user
-    return this.usersRepository.save(waiter);
+    return this.usersRepository.save(staff);
   }
 
-  async deleteWaiter(id: string): Promise<void> {
-    const waiter = await this.usersRepository.findOne({
-      where: { id },
-      relations: ['role'],
-    });
+  async createWaiter(dto: CreateWaiterDto, restaurantId: string): Promise<Users> {
+    return this.createStaffMember(dto, 'WAITER', restaurantId);
+  }
 
-    if (!waiter || waiter.role.code !== 'WAITER') {
-      throw new NotFoundException('Waiter not found');
-    }
+  async updateWaiter(
+    id: string,
+    dto: UpdateWaiterDto,
+    restaurantId: string,
+  ): Promise<Users> {
+    return this.updateStaffMember(
+      id,
+      dto,
+      'WAITER',
+      restaurantId,
+      'Waiter not found',
+    );
+  }
+
+  async deleteWaiter(id: string, restaurantId: string): Promise<void> {
+    const scopedRestaurantId = this.assertRestaurantContext(restaurantId);
+    await this.findScopedStaffOrThrow(
+      id,
+      'WAITER',
+      scopedRestaurantId,
+      'Waiter not found',
+    );
 
     // Soft delete - set status to DELETED
-    await this.usersRepository.update(id, { status: UserStatus.DELETED });
+    await this.usersRepository.update(
+      { id, restaurantId: scopedRestaurantId },
+      { status: UserStatus.DELETED },
+    );
 
-    // Unassign from all tables
-    await this.tableRepo.update({ waiter_id: id }, { waiter_id: null });
+    // Unassign from all tables in this restaurant
+    await this.tableRepo.update(
+      { waiter_id: id, restaurantId: scopedRestaurantId },
+      { waiter_id: null },
+    );
   }
 
-  async suspendWaiter(id: string): Promise<void> {
-    const waiter = await this.usersRepository.findOne({
-      where: { id },
-      relations: ['role'],
-    });
+  async suspendWaiter(id: string, restaurantId: string): Promise<void> {
+    const scopedRestaurantId = this.assertRestaurantContext(restaurantId);
+    const waiter = await this.findScopedStaffOrThrow(
+      id,
+      'WAITER',
+      scopedRestaurantId,
+      'Waiter not found',
+    );
 
-    if (!waiter || waiter.role.code !== 'WAITER') {
-      throw new NotFoundException('Waiter not found');
-    }
-
-    // Toggle between ACTIVE and SUSPENDED
     const newStatus =
       waiter.status === UserStatus.SUSPENDED
         ? UserStatus.ACTIVE
         : UserStatus.SUSPENDED;
 
-    await this.usersRepository.update(id, { status: newStatus });
+    await this.usersRepository.update(
+      { id, restaurantId: scopedRestaurantId },
+      { status: newStatus },
+    );
   }
 
   // ============= KITCHEN STAFF METHODS =============
 
   async getKitchenStaff(restaurantId: string) {
+    const scopedRestaurantId = this.assertRestaurantContext(restaurantId);
     const staff = await this.usersRepository
       .createQueryBuilder('user')
       .leftJoin('user.role', 'role')
       .where('role.code = :roleCode', { roleCode: 'KITCHEN' })
+      .andWhere('user.restaurantId = :restaurantId', {
+        restaurantId: scopedRestaurantId,
+      })
       .andWhere('user.status IN (:...statuses)', {
         statuses: [UserStatus.ACTIVE, UserStatus.SUSPENDED],
       })
@@ -317,11 +384,18 @@ export class UsersService {
     }));
   }
 
-  async getKitchenStaffById(id: string): Promise<StaffDetails> {
+  async getKitchenStaffById(
+    id: string,
+    restaurantId: string,
+  ): Promise<StaffDetails> {
+    const scopedRestaurantId = this.assertRestaurantContext(restaurantId);
     const result = await this.usersRepository
       .createQueryBuilder('user')
       .leftJoin('user.role', 'role')
       .where('user.id = :id', { id })
+      .andWhere('user.restaurantId = :restaurantId', {
+        restaurantId: scopedRestaurantId,
+      })
       .andWhere('role.code = :roleCode', { roleCode: 'KITCHEN' })
       .select([
         'user.id',
@@ -358,127 +432,60 @@ export class UsersService {
     };
   }
 
-  async createKitchenStaff(dto: CreateKitchenStaffDto): Promise<Users> {
-    const exists = await this.usersRepository.findOne({
-      where: { email: dto.email },
-    });
-    if (exists) {
-      throw new BadRequestException('Email already exists');
-    }
-
-    const kitchenRole = await this.roleRepo.findOne({
-      where: { code: 'KITCHEN' },
-    });
-    if (!kitchenRole) {
-      throw new BadRequestException('KITCHEN role not found');
-    }
-
-    const queryRunner = this.dataSource.createQueryRunner();
-    await queryRunner.connect();
-    await queryRunner.startTransaction();
-
-    try {
-      const user = this.usersRepository.create({
-        email: dto.email,
-        full_name: dto.full_name,
-        avatar_url: dto.avatar_url,
-        role_id: kitchenRole.id,
-        status: UserStatus.ACTIVE,
-        isEmailVerified: true,
-      });
-      await queryRunner.manager.save(user);
-
-      const passwordHash = await UserCredentials.hashPassword(dto.password);
-      const credentials = this.credentialsRepo.create({
-        user_id: user.id,
-        password_hash: passwordHash,
-        password_updated_at: new Date(),
-      });
-      await queryRunner.manager.save(credentials);
-
-      await queryRunner.commitTransaction();
-
-      return this.usersRepository.findOne({
-        where: { id: user.id },
-        relations: ['role'],
-      });
-    } catch (error) {
-      await queryRunner.rollbackTransaction();
-      throw error;
-    } finally {
-      await queryRunner.release();
-    }
+  async createKitchenStaff(
+    dto: CreateKitchenStaffDto,
+    restaurantId: string,
+  ): Promise<Users> {
+    return this.createStaffMember(dto, 'KITCHEN', restaurantId);
   }
 
   async updateKitchenStaff(
     id: string,
     dto: UpdateKitchenStaffDto,
+    restaurantId: string,
   ): Promise<Users> {
-    const staff = await this.usersRepository.findOne({
-      where: { id },
-      relations: ['role'],
-    });
-
-    if (!staff || staff.role.code !== 'KITCHEN') {
-      throw new NotFoundException('Kitchen staff not found');
-    }
-
-    if (dto.email && dto.email !== staff.email) {
-      const emailExists = await this.usersRepository.findOne({
-        where: { email: dto.email },
-      });
-      if (emailExists) {
-        throw new BadRequestException('Email already exists');
-      }
-    }
-
-    if (dto.email) staff.email = dto.email;
-    if (dto.full_name) staff.full_name = dto.full_name;
-    if (dto.avatar_url !== undefined) staff.avatar_url = dto.avatar_url;
-
-    if (dto.password) {
-      const passwordHash = await UserCredentials.hashPassword(dto.password);
-      await this.credentialsRepo.update(
-        { user_id: id },
-        {
-          password_hash: passwordHash,
-          password_updated_at: new Date(),
-        },
-      );
-    }
-
-    return this.usersRepository.save(staff);
+    return this.updateStaffMember(
+      id,
+      dto,
+      'KITCHEN',
+      restaurantId,
+      'Kitchen staff not found',
+    );
   }
 
-  async deleteKitchenStaff(id: string): Promise<void> {
-    const staff = await this.usersRepository.findOne({
-      where: { id },
-      relations: ['role'],
-    });
+  async deleteKitchenStaff(id: string, restaurantId: string): Promise<void> {
+    const scopedRestaurantId = this.assertRestaurantContext(restaurantId);
+    await this.findScopedStaffOrThrow(
+      id,
+      'KITCHEN',
+      scopedRestaurantId,
+      'Kitchen staff not found',
+    );
 
-    if (!staff || staff.role.code !== 'KITCHEN') {
-      throw new NotFoundException('Kitchen staff not found');
-    }
-
-    await this.usersRepository.update(id, { status: UserStatus.DELETED });
+    await this.usersRepository.update(
+      { id, restaurantId: scopedRestaurantId },
+      { status: UserStatus.DELETED },
+    );
   }
 
-  async suspendKitchenStaff(id: string): Promise<void> {
-    const staff = await this.usersRepository.findOne({
-      where: { id },
-      relations: ['role'],
-    });
-
-    if (!staff || staff.role.code !== 'KITCHEN') {
-      throw new NotFoundException('Kitchen staff not found');
-    }
+  async suspendKitchenStaff(id: string, restaurantId: string): Promise<void> {
+    const scopedRestaurantId = this.assertRestaurantContext(restaurantId);
+    const staff = await this.findScopedStaffOrThrow(
+      id,
+      'KITCHEN',
+      scopedRestaurantId,
+      'Kitchen staff not found',
+    );
 
     const newStatus =
       staff.status === UserStatus.SUSPENDED
         ? UserStatus.ACTIVE
         : UserStatus.SUSPENDED;
 
-    await this.usersRepository.update(id, { status: newStatus });
+    await this.usersRepository.update(
+      { id, restaurantId: scopedRestaurantId },
+      { status: newStatus },
+    );
   }
 }
 

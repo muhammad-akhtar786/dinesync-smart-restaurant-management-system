@@ -35,36 +35,52 @@ export class UsersController {
 
   @Get('waiters/:id')
   @RequirePermission('user:read')
-  async getWaiterById(@Param('id') id: string) {
-    return this.usersService.getWaiterById(id);
+  async getWaiterById(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.usersService.getWaiterById(id, user.restaurantId);
   }
 
   @Post('waiters')
   @RequirePermission('user:create')
   @HttpCode(HttpStatus.CREATED)
-  async createWaiter(@Body() dto: CreateWaiterDto) {
-    return this.usersService.createWaiter(dto);
+  async createWaiter(
+    @Body() dto: CreateWaiterDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.usersService.createWaiter(dto, user.restaurantId);
   }
 
   @Put('waiters/:id')
   @RequirePermission('user:update')
   @HttpCode(HttpStatus.OK)
-  async updateWaiter(@Param('id') id: string, @Body() dto: UpdateWaiterDto) {
-    return this.usersService.updateWaiter(id, dto);
+  async updateWaiter(
+    @Param('id') id: string,
+    @Body() dto: UpdateWaiterDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.usersService.updateWaiter(id, dto, user.restaurantId);
   }
 
   @Delete('waiters/:id')
   @RequirePermission('user:delete')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async deleteWaiter(@Param('id') id: string) {
-    await this.usersService.deleteWaiter(id);
+  async deleteWaiter(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    await this.usersService.deleteWaiter(id, user.restaurantId);
   }
 
   @Patch('waiters/:id/suspend')
   @RequirePermission('user:update')
   @HttpCode(HttpStatus.OK)
-  async suspendWaiter(@Param('id') id: string) {
-    await this.usersService.suspendWaiter(id);
+  async suspendWaiter(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    await this.usersService.suspendWaiter(id, user.restaurantId);
     return { message: 'Waiter status updated successfully' };
   }
 
@@ -78,15 +94,21 @@ export class UsersController {
 
   @Get('kitchen/:id')
   @RequirePermission('user:read')
-  async getKitchenStaffById(@Param('id') id: string) {
-    return this.usersService.getKitchenStaffById(id);
+  async getKitchenStaffById(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.usersService.getKitchenStaffById(id, user.restaurantId);
   }
 
   @Post('kitchen')
   @RequirePermission('user:create')
   @HttpCode(HttpStatus.CREATED)
-  async createKitchenStaff(@Body() dto: CreateKitchenStaffDto) {
-    return this.usersService.createKitchenStaff(dto);
+  async createKitchenStaff(
+    @Body() dto: CreateKitchenStaffDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.usersService.createKitchenStaff(dto, user.restaurantId);
   }
 
   @Put('kitchen/:id')
@@ -95,22 +117,29 @@ export class UsersController {
   async updateKitchenStaff(
     @Param('id') id: string,
     @Body() dto: UpdateKitchenStaffDto,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.usersService.updateKitchenStaff(id, dto);
+    return this.usersService.updateKitchenStaff(id, dto, user.restaurantId);
   }
 
   @Delete('kitchen/:id')
   @RequirePermission('user:delete')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async deleteKitchenStaff(@Param('id') id: string) {
-    await this.usersService.deleteKitchenStaff(id);
+  async deleteKitchenStaff(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    await this.usersService.deleteKitchenStaff(id, user.restaurantId);
   }
 
   @Patch('kitchen/:id/suspend')
   @RequirePermission('user:update')
   @HttpCode(HttpStatus.OK)
-  async suspendKitchenStaff(@Param('id') id: string) {
-    await this.usersService.suspendKitchenStaff(id);
+  async suspendKitchenStaff(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    await this.usersService.suspendKitchenStaff(id, user.restaurantId);
     return { message: 'Kitchen staff status updated successfully' };
   }
 }
