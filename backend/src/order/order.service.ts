@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In, Not, IsNull } from 'typeorm';
-import { Order, OrderStatus } from '../order/entities/order.entity';
+import { Order, OrderStatus, VALID_ORDER_TRANSITIONS } from '../order/entities/order.entity';
 import { Table } from '../table/entities/table.entity';
 import { MenuItem } from '../menu/entities/menu-item.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -231,6 +231,14 @@ export class OrderService {
 
   async updateStatus(id: number, status: OrderStatus): Promise<Order> {
     const order = await this.findById(id);
+    if (order.status !== status) {
+      const allowed = VALID_ORDER_TRANSITIONS[order.status] || [];
+      if (!allowed.includes(status)) {
+        throw new BadRequestException(
+          `Invalid order status transition from ${order.status} to ${status}`,
+        );
+      }
+    }
     order.status = status;
     order.updatedAt = new Date();
 

@@ -24,6 +24,38 @@ export enum OrderStatus {
   CANCELLED = 'cancelled',
 }
 
+export const VALID_ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+  [OrderStatus.PENDING_ACCEPTANCE]: [
+    OrderStatus.ACCEPTED,
+    OrderStatus.REJECTED,
+    OrderStatus.RECEIVED,
+    OrderStatus.CANCELLED,
+  ],
+  [OrderStatus.ACCEPTED]: [
+    OrderStatus.RECEIVED,
+    OrderStatus.PREPARING,
+    OrderStatus.CANCELLED,
+  ],
+  [OrderStatus.RECEIVED]: [
+    OrderStatus.PREPARING,
+    OrderStatus.CANCELLED,
+  ],
+  [OrderStatus.PREPARING]: [
+    OrderStatus.READY,
+    OrderStatus.CANCELLED,
+  ],
+  [OrderStatus.READY]: [
+    OrderStatus.SERVED,
+    OrderStatus.COMPLETED,
+  ],
+  [OrderStatus.SERVED]: [
+    OrderStatus.COMPLETED,
+  ],
+  [OrderStatus.COMPLETED]: [],
+  [OrderStatus.REJECTED]: [],
+  [OrderStatus.CANCELLED]: [],
+};
+
 export interface OrderItemModifier {
   id?: string;
   name?: string;
