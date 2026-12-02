@@ -180,3 +180,21 @@ The backend is organized into focused modules for the core restaurant flows:
 This repository is licensed under the MIT License. See [`LICENSE`](./LICENSE) for details.
 
 ## comment
+
+## Cross-Platform Setup & Verification
+
+DineSync is verified for **Linux**, **macOS**, and **Windows** (PowerShell / WSL2):
+
+1. **Environment files**
+   - Copy `backend/.env.example` to `backend/.env` and configure PostgreSQL, JWT, Google OAuth, Gmail, and VNPay credentials.
+   - Copy `admin-frontend/.env.example` to `admin-frontend/.env.local`.
+   - Copy `customer-frontend/.env.example` to `customer-frontend/.env.local`.
+2. **Consistent Ports**
+   - `admin-frontend`: `http://localhost:3000`
+   - `backend`: `http://localhost:3001`
+   - `customer-frontend`: `http://localhost:4000`
+3. **Install & Run**
+   - `yarn install` (root workspace)
+   - `yarn --cwd backend start:dev`
+   - `yarn --cwd admin-frontend dev`
+   - `yarn --cwd customer-frontend dev`
