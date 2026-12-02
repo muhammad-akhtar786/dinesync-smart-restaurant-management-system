@@ -22,6 +22,7 @@ import { ReportsModule } from './reports/reports.module';
 import { SeedModule } from './seed/seed.module';
 import { AssistanceModule } from './assistance/assistance.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { GamesModule } from './games/games.module';
 import { databaseEntities } from './database/entities';
 
 @Module({
@@ -76,6 +77,7 @@ import { databaseEntities } from './database/entities';
     SeedModule,
     AssistanceModule,
     NotificationsModule,
+    GamesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
