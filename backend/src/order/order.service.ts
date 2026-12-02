@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  ForbiddenException,
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -677,13 +678,24 @@ export class OrderService {
   async updateKitchenStatus(
     orderId: string,
     newStatus: 'received' | 'preparing' | 'ready',
+    restaurantId?: string,
   ): Promise<Order> {
+    if (!restaurantId) {
+      throw new ForbiddenException('Restaurant context is required');
+    }
+
     const order = await this.orderRepository.findOne({
       where: { orderId, isDeleted: false },
     });
 
     if (!order) {
       throw new NotFoundException('Order not found');
+    }
+
+    if (order.restaurantId !== restaurantId) {
+      throw new ForbiddenException(
+        'You do not have access to update orders for another restaurant',
+      );
     }
 
     const previousStatus = order.status;

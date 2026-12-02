@@ -43,31 +43,47 @@ export class KitchenController {
     }
   }
 
-  /**
-   * Move order to RECEIVED status
-   */
-  @Put('orders/:orderId/received')
-  @HttpCode(HttpStatus.OK)
-  async moveToReceived(@Param('orderId') orderId: string) {
+  private async handleKitchenStatusUpdate(
+    orderId: string,
+    status: 'received' | 'preparing' | 'ready',
+    user: AuthUser,
+  ) {
     try {
       const order = await this.orderService.updateKitchenStatus(
         orderId,
-        'received',
+        status,
+        user.restaurantId,
       );
       return {
         success: true,
         data: order,
       };
     } catch (error) {
+      const statusCode =
+        error instanceof HttpException
+          ? error.getStatus()
+          : HttpStatus.BAD_REQUEST;
       throw new HttpException(
         {
           success: false,
           message: 'Failed to update order status',
           error: error instanceof Error ? error.message : 'Unknown error',
         },
-        HttpStatus.BAD_REQUEST,
+        statusCode,
       );
     }
+  }
+
+  /**
+   * Move order to RECEIVED status
+   */
+  @Put('orders/:orderId/received')
+  @HttpCode(HttpStatus.OK)
+  async moveToReceived(
+    @Param('orderId') orderId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.handleKitchenStatusUpdate(orderId, 'received', user);
   }
 
   /**
@@ -75,26 +91,11 @@ export class KitchenController {
    */
   @Put('orders/:orderId/preparing')
   @HttpCode(HttpStatus.OK)
-  async moveToPreparing(@Param('orderId') orderId: string) {
-    try {
-      const order = await this.orderService.updateKitchenStatus(
-        orderId,
-        'preparing',
-      );
-      return {
-        success: true,
-        data: order,
-      };
-    } catch (error) {
-      throw new HttpException(
-        {
-          success: false,
-          message: 'Failed to update order status',
-          error: error instanceof Error ? error.message : 'Unknown error',
-        },
-        HttpStatus.BAD_REQUEST,
-      );
-    }
+  async moveToPreparing(
+    @Param('orderId') orderId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.handleKitchenStatusUpdate(orderId, 'preparing', user);
   }
 
   /**
@@ -102,25 +103,10 @@ export class KitchenController {
    */
   @Put('orders/:orderId/ready')
   @HttpCode(HttpStatus.OK)
-  async moveToReady(@Param('orderId') orderId: string) {
-    try {
-      const order = await this.orderService.updateKitchenStatus(
-        orderId,
-        'ready',
-      );
-      return {
-        success: true,
-        data: order,
-      };
-    } catch (error) {
-      throw new HttpException(
-        {
-          success: false,
-          message: 'Failed to update order status',
-          error: error instanceof Error ? error.message : 'Unknown error',
-        },
-        HttpStatus.BAD_REQUEST,
-      );
-    }
+  async moveToReady(
+    @Param('orderId') orderId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.handleKitchenStatusUpdate(orderId, 'ready', user);
   }
 }
