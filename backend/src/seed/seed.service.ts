@@ -49,6 +49,7 @@ export class SeedService implements OnApplicationBootstrap {
 
     await this.seedAuthorizationData();
     await this.seedSuperAdmin();
+    await this.seedDemoAdmin();
     await this.seedTablesAndOrders();
 
     console.log('✅ Database seed completed!');
@@ -102,12 +103,6 @@ export class SeedService implements OnApplicationBootstrap {
   }
 
   private async seedPermissions() {
-    const existingPermissions = await this.permissionRepository.count();
-    if (existingPermissions > 0) {
-      console.log('⏭️  Permissions already seeded, skipping...');
-      return;
-    }
-
     const permissions = [
       // Menu permissions
       {
@@ -248,16 +243,26 @@ export class SeedService implements OnApplicationBootstrap {
       },
     ];
 
-    await this.permissionRepository.save(permissions);
-    console.log('✓ Seeded 21 permissions');
+    const existingPermissions = await this.permissionRepository.find();
+    const existingCodes = new Set(existingPermissions.map((p) => p.code));
+    const missingPermissions = permissions.filter(
+      (p) => !existingCodes.has(p.code),
+    );
+
+    if (missingPermissions.length === 0) {
+      console.log('⏭️  Permissions already seeded, skipping...');
+      return;
+    }
+
+    await this.permissionRepository.save(missingPermissions);
+    console.log(`✓ Seeded ${missingPermissions.length} permissions`);
   }
 
   private async seedRolePermissions() {
-    const existingMappings = await this.rolePermissionRepository.count();
-    if (existingMappings > 0) {
-      console.log('⏭️  Role permissions already seeded, skipping...');
-      return;
-    }
+    const existingMappings = await this.rolePermissionRepository.find();
+    const existingKeys = new Set(
+      existingMappings.map((m) => `${m.role_id}:${m.permission_id}`),
+    );
 
     const superAdminRole = await this.roleRepository.findOne({
       where: { code: 'SUPER_ADMIN' },
@@ -321,7 +326,7 @@ export class SeedService implements OnApplicationBootstrap {
       'table:read',
       'table:write',
       'table:assign',
-      'report:read',
+      'report:view',
     ];
     const managerPermissions = await this.permissionRepository
       .createQueryBuilder('permission')
@@ -371,16 +376,26 @@ export class SeedService implements OnApplicationBootstrap {
         }))
       : [];
 
-    await this.rolePermissionRepository.save([
+    const candidateMappings = [
       ...superAdminMappings,
       ...adminMappings,
       ...managerMappings,
       ...waiterMappings,
       ...kitchenMappings,
-    ]);
+    ];
+    const newMappings = candidateMappings.filter(
+      (m) => !existingKeys.has(`${m.role_id}:${m.permission_id}`),
+    );
+
+    if (newMappings.length === 0) {
+      console.log('⏭️  Role permissions already seeded, skipping...');
+      return;
+    }
+
+    await this.rolePermissionRepository.save(newMappings);
 
     console.log(
-      `✓ Seeded role permissions (SUPER_ADMIN: ${superAdminMappings.length}, ADMIN: ${adminMappings.length}, MANAGER: ${managerMappings.length}, WAITER: ${waiterMappings.length}, KITCHEN: ${kitchenMappings.length})`,
+      `✓ Seeded ${newMappings.length} role permissions (SUPER_ADMIN: ${superAdminMappings.length}, ADMIN: ${adminMappings.length}, MANAGER: ${managerMappings.length}, WAITER: ${waiterMappings.length}, KITCHEN: ${kitchenMappings.length})`,
     );
   }
 
@@ -435,27 +450,82 @@ export class SeedService implements OnApplicationBootstrap {
     console.log('  🔑 Password: SuperAdmin@123');
   }
 
-  private async seedTablesAndOrders() {
-    // Find user with email huynhthaitoan254@gmail.com
-    const user = await this.userRepository.findOne({
-      where: { email: 'huynhthaitoan254@gmail.com' },
-      relations: ['role'],
+  private async seedDemoAdmin() {
+    const adminEmail = 'admin@smartrestaurant.com';
+
+    const existingAdmin = await this.userRepository.findOne({
+      where: { email: adminEmail },
     });
+
+    if (existingAdmin) {
+      console.log('⏭️  Demo Admin already exists, skipping...');
+      return;
+    }
+
+    const adminRole = await this.roleRepository.findOne({
+      where: { code: 'ADMIN' },
+    });
+
+    if (!adminRole) {
+      console.log('❌ ADMIN role not found, skipping demo admin seed');
+      return;
+    }
+
+    const demoRestaurantId = '00000000-0000-4000-8000-000000000001';
+    const demoAdmin = this.userRepository.create({
+      email: adminEmail,
+      full_name: 'Demo Restaurant Admin',
+      role_id: adminRole.id,
+      status: UserStatus.ACTIVE,
+      isEmailVerified: true,
+      emailVerifiedAt: new Date(),
+      restaurantId: demoRestaurantId,
+    });
+
+    await this.userRepository.save(demoAdmin);
+
+    const passwordHash = await UserCredentials.hashPassword('Admin@123');
+    const credentials = this.credentialsRepository.create({
+      user_id: demoAdmin.id,
+      password_hash: passwordHash,
+      password_updated_at: new Date(),
+    });
+
+    await this.credentialsRepository.save(credentials);
+
+    console.log('✓ Seeded Demo Admin user:');
+    console.log('  📧 Email: admin@smartrestaurant.com');
+    console.log('  🔑 Password: Admin@123');
+  }
+
+  private async seedTablesAndOrders() {
+    // Prefer existing legacy demo user if present, otherwise use seeded demo admin
+    const user =
+      (await this.userRepository.findOne({
+        where: { email: 'huynhthaitoan254@gmail.com' },
+        relations: ['role'],
+      })) ??
+      (await this.userRepository.findOne({
+        where: { email: 'admin@smartrestaurant.com' },
+        relations: ['role'],
+      }));
 
     if (!user) {
       console.log(
-        '⏭️  User huynhthaitoan254@gmail.com not found, skipping tables and orders seed',
+        '⏭️  No demo admin user found, skipping tables and orders seed',
       );
       return;
     }
 
-    // Check if tables already exist for this user
+    const restaurantId = user.restaurantId || user.id;
+
+    // Check if tables already exist for this restaurant
     const existingTables = await this.tableRepository.count({
-      where: { restaurantId: user.id },
+      where: { restaurantId },
     });
 
     if (existingTables > 0) {
-      console.log('⏭️  Tables already exist for this user, skipping...');
+      console.log('⏭️  Tables already exist for this restaurant, skipping...');
       return;
     }
 
@@ -463,7 +533,7 @@ export class SeedService implements OnApplicationBootstrap {
     const tables: Table[] = [];
     for (let i = 1; i <= 10; i++) {
       const table = this.tableRepository.create({
-        restaurantId: user.id,
+        restaurantId,
         tableNumber: `T${i}`,
         capacity: i <= 4 ? 2 : i <= 8 ? 4 : 6,
         status: 'active',
@@ -474,7 +544,7 @@ export class SeedService implements OnApplicationBootstrap {
 
     const savedTables = await this.tableRepository.save(tables);
     for (const table of savedTables) {
-      table.qrToken = this.qrService.generateToken(table.id, user.id);
+      table.qrToken = this.qrService.generateToken(table.id, restaurantId);
       table.qrTokenCreatedAt = new Date();
     }
     await this.tableRepository.save(savedTables);
@@ -487,6 +557,7 @@ export class SeedService implements OnApplicationBootstrap {
     // Order 1: Recent pending order (2 minutes ago)
     const order1 = this.orderRepository.create({
       orderId: `order-${Date.now()}-1`,
+      restaurantId,
       table_id: savedTables[0].id,
       tableNumber: savedTables[0].tableNumber,
       guestName: 'Nguyễn Văn A',
@@ -519,6 +590,7 @@ export class SeedService implements OnApplicationBootstrap {
     // Order 2: Pending order (4 minutes ago)
     const order2 = this.orderRepository.create({
       orderId: `order-${Date.now()}-2`,
+      restaurantId,
       table_id: savedTables[1].id,
       tableNumber: savedTables[1].tableNumber,
       guestName: 'Trần Thị B',
@@ -543,6 +615,7 @@ export class SeedService implements OnApplicationBootstrap {
     // Order 4: Accepted order
     const order4 = this.orderRepository.create({
       orderId: `order-${Date.now()}-4`,
+      restaurantId,
       table_id: savedTables[3].id,
       tableNumber: savedTables[3].tableNumber,
       guestName: 'Phạm Thị D',
@@ -568,6 +641,7 @@ export class SeedService implements OnApplicationBootstrap {
     // Order 5: Completed order
     const order5 = this.orderRepository.create({
       orderId: `order-${Date.now()}-5`,
+      restaurantId,
       table_id: savedTables[4].id,
       tableNumber: savedTables[4].tableNumber,
       guestName: 'Hoàng Văn E',
