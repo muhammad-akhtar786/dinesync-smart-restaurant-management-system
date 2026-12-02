@@ -109,6 +109,9 @@ export class ReviewService {
       .where('review.menuItemId = :menuItemId', { menuItemId })
       .andWhere('review.restaurantId = :restaurantId', { restaurantId })
       .andWhere('review.isDeleted = :isDeleted', { isDeleted: false })
+      .andWhere('review.moderationStatus != :hiddenStatus', {
+        hiddenStatus: 'HIDDEN',
+      })
       .orderBy('review.createdAt', 'DESC');
 
     // Apply pagination
@@ -287,6 +290,134 @@ export class ReviewService {
       createdAt: updatedReview.createdAt,
       updatedAt: updatedReview.updatedAt,
     };
+  }
+
+  async getRestaurantReviews(
+    restaurantId: string,
+    filters?: {
+      page?: number;
+      limit?: number;
+      moderationStatus?: 'VISIBLE' | 'HIDDEN' | 'FLAGGED';
+      rating?: number;
+    },
+  ) {
+    if (!restaurantId) {
+      throw new BadRequestException('Restaurant context is required');
+    }
+
+    const page = filters?.page && filters.page > 0 ? filters.page : 1;
+    const limit = filters?.limit && filters.limit > 0 ? filters.limit : 20;
+    const offset = (page - 1) * limit;
+
+    const qb = this.reviewRepo
+      .createQueryBuilder('review')
+      .leftJoinAndSelect('review.customer', 'customer')
+      .leftJoinAndSelect('review.menuItem', 'menuItem')
+      .where('review.restaurantId = :restaurantId', { restaurantId })
+      .andWhere('review.isDeleted = :isDeleted', { isDeleted: false })
+      .orderBy('review.createdAt', 'DESC');
+
+    if (filters?.moderationStatus) {
+      qb.andWhere('review.moderationStatus = :moderationStatus', {
+        moderationStatus: filters.moderationStatus,
+      });
+    }
+
+    if (filters?.rating) {
+      qb.andWhere('review.rating = :rating', { rating: filters.rating });
+    }
+
+    const [reviews, total] = await qb.skip(offset).take(limit).getManyAndCount();
+
+    return {
+      data: reviews.map((review) => {
+        const customerData = review.customer as
+          | (Customer & { firstName?: string; lastName?: string })
+          | undefined;
+        const customerName =
+          `${customerData?.firstName || ''} ${customerData?.lastName || ''}`.trim() ||
+          customerData?.email ||
+          'Anonymous';
+        return {
+          id: review.id,
+          restaurantId: review.restaurantId,
+          customerId: review.customerId,
+          customerName,
+          customerEmail: customerData?.email,
+          menuItemId: review.menuItemId,
+          menuItemName: review.menuItem?.name || 'Menu Item',
+          orderId: review.orderId,
+          rating: review.rating,
+          comment: review.comment,
+          moderationStatus: review.moderationStatus || 'VISIBLE',
+          moderationNote: review.moderationNote ?? null,
+          createdAt: review.createdAt,
+          updatedAt: review.updatedAt,
+        };
+      }),
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    };
+  }
+
+  async moderateReview(
+    reviewId: string,
+    restaurantId: string,
+    updates: {
+      moderationStatus?: 'VISIBLE' | 'HIDDEN' | 'FLAGGED';
+      moderationNote?: string;
+    },
+  ) {
+    if (!restaurantId) {
+      throw new BadRequestException('Restaurant context is required');
+    }
+
+    const review = await this.reviewRepo.findOne({
+      where: { id: reviewId, restaurantId, isDeleted: false },
+    });
+
+    if (!review) {
+      throw new NotFoundException('Review not found');
+    }
+
+    if (updates.moderationStatus) {
+      const allowed = ['VISIBLE', 'HIDDEN', 'FLAGGED'];
+      if (!allowed.includes(updates.moderationStatus)) {
+        throw new BadRequestException('Invalid moderation status');
+      }
+      review.moderationStatus = updates.moderationStatus;
+    }
+
+    if (updates.moderationNote !== undefined) {
+      review.moderationNote = updates.moderationNote;
+    }
+
+    const saved = await this.reviewRepo.save(review);
+    await this.updatePopularityScore(saved.menuItemId, saved.restaurantId);
+    return saved;
+  }
+
+  async adminDeleteReview(reviewId: string, restaurantId: string) {
+    if (!restaurantId) {
+      throw new BadRequestException('Restaurant context is required');
+    }
+
+    const review = await this.reviewRepo.findOne({
+      where: { id: reviewId, restaurantId, isDeleted: false },
+    });
+
+    if (!review) {
+      throw new NotFoundException('Review not found');
+    }
+
+    review.isDeleted = true;
+    const saved = await this.reviewRepo.save(review);
+    await this.updatePopularityScore(saved.menuItemId, saved.restaurantId);
+    return { success: true, id: saved.id };
   }
 }
 

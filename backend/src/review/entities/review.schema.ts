@@ -48,6 +48,16 @@ export class Review {
   @Column({ default: false })
   isDeleted: boolean;
 
+  @Column({
+    type: 'varchar',
+    length: 20,
+    default: 'VISIBLE',
+  })
+  moderationStatus: 'VISIBLE' | 'HIDDEN' | 'FLAGGED';
+
+  @Column({ type: 'text', nullable: true })
+  moderationNote?: string | null;
+
   @CreateDateColumn()
   createdAt: Date;
 

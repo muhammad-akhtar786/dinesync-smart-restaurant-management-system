@@ -6,9 +6,14 @@ import { Customer } from '../customer-auth/entities/customer.schema';
 import { ReviewService } from './review.service';
 import { ReviewController } from './review.controller';
 import { CustomerAuthModule } from '../customer-auth/customer-auth.module';
+import { AdminAuthModule } from '../admin-auth/admin-auth.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Review, MenuItem, Customer]), CustomerAuthModule],
+  imports: [
+    TypeOrmModule.forFeature([Review, MenuItem, Customer]),
+    CustomerAuthModule,
+    AdminAuthModule,
+  ],
   controllers: [ReviewController],
   providers: [ReviewService],
   exports: [ReviewService],

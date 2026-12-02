@@ -16,6 +16,7 @@ import {
   Soup,
   LogOut,
   BarChart3,
+  MessageSquare,
 } from "lucide-react";
 import { useAuth } from "@/shared/components/auth/AuthContext";
 
@@ -25,6 +26,7 @@ const menuItems = [
   { icon: Users2, label: "Waiters", href: "/waiters" },
   { icon: ChefHat, label: "Kitchen Staff", href: "/kitchen-staff" },
   { icon: Utensils, label: "Menu", href: "/menu" },
+  { icon: MessageSquare, label: "Reviews", href: "/reviews" },
   { icon: BarChart3, label: "Reports", href: "/reports" },
 ];
 
