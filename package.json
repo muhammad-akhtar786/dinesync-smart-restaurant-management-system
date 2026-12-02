@@ -7,8 +7,15 @@
     "admin-frontend"
   ],
   "scripts": {
-    "build": "npm run --prefix backend build",
-    "start": "npm run --prefix backend start:prod"
+    "dev:backend": "yarn workspace backend start:dev",
+    "dev:admin": "yarn workspace admin-frontend dev",
+    "dev:customer": "yarn workspace customer-frontend dev --port 4000",
+    "build": "yarn workspace backend build",
+    "build:all": "yarn workspaces foreach -A run build",
+    "start": "yarn workspace backend start:prod",
+    "test:backend": "yarn workspace backend test",
+    "seed": "yarn workspace backend seed",
+    "lint": "yarn workspaces foreach -A run lint"
   },
   "engines": {
     "node": ">=20.0.0"

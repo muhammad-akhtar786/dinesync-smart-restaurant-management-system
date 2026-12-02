@@ -113,23 +113,35 @@ NEXT_PUBLIC_CUSTOMER_FRONTEND_URL=http://localhost:4000
 Start the backend:
 
 ```bash
-yarn workspace backend start:dev
+yarn dev:backend
 ```
 
 On the first development startup, the backend seeds the built-in roles and
-permissions needed for restaurant registration. It does not create a default
-super-admin account.
+permissions needed for restaurant registration. To seed demo accounts, tables,
+and sample orders into a fresh database, run:
+
+```bash
+yarn seed
+```
 
 Start the admin frontend on port `3000`:
 
 ```bash
-yarn workspace admin-frontend dev
+yarn dev:admin
 ```
 
 Start the customer frontend on port `4000`:
 
 ```bash
-yarn workspace customer-frontend dev --port 4000
+yarn dev:customer
+```
+
+Additional workspace commands:
+
+```bash
+yarn build:all     # Build all workspaces
+yarn test:backend  # Run backend Jest tests
+yarn lint          # Lint all workspaces
 ```
 
 Recommended local URLs:
