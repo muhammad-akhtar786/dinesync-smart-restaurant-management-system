@@ -12,6 +12,7 @@ import { MenuItem } from '../menu/entities/menu-item.entity';
 import { ModifierGroup } from '../menu/entities/modifier-group.entity';
 import { ModifierOption } from '../menu/entities/modifier-option.entity';
 import { Order } from '../order/entities/order.entity';
+import { Payment } from '../payments/entities/payment.entity';
 import { Review } from '../review/entities/review.schema';
 import { Table } from '../table/entities/table.entity';
 import { Permission } from '../users/entities/permission.schema';
@@ -34,6 +35,7 @@ export const databaseEntities = [
   MenuItemModifierGroup,
   Review,
   Order,
+  Payment,
   AssistanceRequest,
   CustomerNotification,
   EmailVerificationToken,

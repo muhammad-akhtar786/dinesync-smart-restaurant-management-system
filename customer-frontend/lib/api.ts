@@ -498,6 +498,75 @@ export const vnpayApi = {
     }),
 };
 
+// Safepay / Provider-independent Payments API
+export interface PaymentCapabilities {
+  provider: string;
+  environment: string;
+  card: boolean;
+  raast: boolean;
+  raastReason?: string;
+}
+
+export interface CreatePaymentResponse {
+  paymentId: string;
+  orderId: string;
+  trackerToken: string;
+  checkoutUrl: string;
+  amount: number;
+  currency: string;
+  method: "card" | "raast";
+  status: string;
+}
+
+export interface PaymentStatusResponse {
+  paymentId: string;
+  orderId: string;
+  provider: string;
+  method: string;
+  amount: number;
+  currency: string;
+  status: "PENDING" | "PROCESSING" | "PAID" | "FAILED" | "EXPIRED" | "REFUNDED";
+  paidAt: string | null;
+  orderPaid: boolean;
+}
+
+export const paymentsApi = {
+  getCapabilities: () =>
+    apiRequest<PaymentCapabilities>("/payments/capabilities", {
+      method: "GET",
+      cache: "no-store",
+    }),
+
+  createPayment: (
+    data: {
+      orderId: string;
+      method?: "card" | "raast";
+      redirectUrl?: string;
+      cancelUrl?: string;
+    },
+    authToken?: string,
+    tableToken?: string,
+  ) =>
+    apiRequest<CreatePaymentResponse>("/payments/create", {
+      method: "POST",
+      headers: {
+        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        ...(tableToken ? { "x-table-token": tableToken } : {}),
+      },
+      body: JSON.stringify(data),
+    }),
+
+  getStatus: (paymentId: string, authToken?: string, tableToken?: string) =>
+    apiRequest<PaymentStatusResponse>(`/payments/${paymentId}/status`, {
+      method: "GET",
+      cache: "no-store",
+      headers: {
+        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        ...(tableToken ? { "x-table-token": tableToken } : {}),
+      },
+    }),
+};
+
 export interface CustomerNotificationItem {
   id: string;
   type: string;

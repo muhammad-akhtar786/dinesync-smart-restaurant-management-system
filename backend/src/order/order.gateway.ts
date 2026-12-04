@@ -1,9 +1,11 @@
 import {
   ForbiddenException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
   UnauthorizedException,
+  forwardRef,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -79,6 +81,7 @@ export class OrderGateway implements OnGatewayConnection, OnGatewayDisconnect {
     private readonly userRepository: Repository<Users>,
     @InjectRepository(Customer)
     private readonly customerRepository: Repository<Customer>,
+    @Inject(forwardRef(() => OrderService))
     private readonly orderService: OrderService,
     private readonly tableService: TableService,
     configService: ConfigService,
@@ -428,6 +431,23 @@ export class OrderGateway implements OnGatewayConnection, OnGatewayDisconnect {
         `[OrderGateway] Order ${order.orderId} has no restaurant ID; broadcast skipped`,
       );
     }
+  }
+
+  emitPaymentConfirmed(params: {
+    orderId: string;
+    paymentId: string;
+    restaurantId?: string | null;
+  }): void {
+    const rooms = [`order-${params.orderId}`];
+    if (params.restaurantId) {
+      rooms.push(`restaurant-${params.restaurantId}`);
+    }
+    this.server.to(rooms).emit('payment_confirmed', {
+      orderId: params.orderId,
+      paymentId: params.paymentId,
+      paymentStatus: 'PAID',
+      timestamp: new Date().toISOString(),
+    });
   }
 
   broadcastAssistanceRequested(request: AssistanceRequest): void {

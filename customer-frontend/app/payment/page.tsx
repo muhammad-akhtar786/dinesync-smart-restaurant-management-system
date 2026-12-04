@@ -4,7 +4,7 @@ import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useApp } from "@/lib/context";
-import { orderApi, vnpayApi } from "@/lib/api";
+import { orderApi, paymentsApi, PaymentCapabilities } from "@/lib/api";
 import { Order } from "@/lib/types";
 import BottomNav from "@/components/BottomNav";
 
@@ -18,8 +18,11 @@ function PaymentContent() {
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"cash" | "vnpay">(
-    "vnpay",
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "raast">(
+    "card",
+  );
+  const [capabilities, setCapabilities] = useState<PaymentCapabilities | null>(
+    null,
   );
   const [billRequested, setBillRequested] = useState(false);
 
@@ -69,6 +72,7 @@ function PaymentContent() {
       setError("Failed to load orders");
     }
     setLoading(false);
+    paymentsApi.getCapabilities().then(setCapabilities).catch(() => {});
   }, [isAuthenticated, currentToken, router]);
 
   const handleRequestBill = async () => {
@@ -112,34 +116,26 @@ function PaymentContent() {
     setProcessing(true);
     setError("");
     try {
-      if (paymentMethod === "vnpay") {
-        // VNPay integration
-        // 1. Use numeric IDs for VNPay (Short, digits only, reliable)
-        const orderIds = orders.map((o) => String(o.id));
+      if (paymentMethod === "card" || paymentMethod === "raast") {
+        const primaryOrder = orders[0];
+        if (!primaryOrder) {
+          throw new Error("No order found for payment");
+        }
+        const orderId = primaryOrder.orderId || String(primaryOrder.id);
+        const response = await paymentsApi.createPayment(
+          {
+            orderId,
+            method: paymentMethod,
+          },
+          authToken || undefined,
+          currentToken || undefined,
+        );
 
-        // 2. Persist order info because VNPay ReturnURL/TxnRef has strict limits
-        localStorage.setItem("vnpay_token", currentToken);
-        localStorage.setItem("vnpay_order_ids", JSON.stringify(orderIds));
-
-        // 3. Prepare amount (VNPay expects VND)
-        const totalVnd = Math.round(finalTotal * 25000);
-
-        // 4. Use a clean return URL
-        // Prefer explicit env variable for production stability, fallback to current origin
-        const frontendBaseUrl = process.env.NEXT_PUBLIC_CUSTOMER_FRONTEND_URL || window.location.origin;
-        const returnUrl = `${frontendBaseUrl}/payment/vnpay-return`;
-
-        const response = await vnpayApi.createPayment({
-          orderIds,
-          totalAmount: totalVnd,
-          returnUrl,
-        });
-
-        if (response.success && response.paymentUrl) {
-          window.location.href = response.paymentUrl;
-          return; // Redirecting, so we don't need to do anything else
+        if (response.checkoutUrl) {
+          window.location.href = response.checkoutUrl;
+          return;
         } else {
-          throw new Error("Failed to create VNPay payment URL");
+          throw new Error("Failed to create Safepay checkout URL");
         }
       }
 
@@ -343,7 +339,10 @@ function PaymentContent() {
 
           <div className="space-y-3">
             {[
-              { id: "vnpay", label: "VNPay QR", sub: "Local Banks & Wallets", icon: "🇻🇳" },
+              { id: "card", label: "Card (Safepay)", sub: "Visa / Mastercard", icon: "💳" },
+              ...(capabilities?.raast
+                ? [{ id: "raast", label: "Raast QR", sub: "Instant Bank Transfer", icon: "⚡" }]
+                : []),
               { id: "cash", label: "Table Cash", sub: "Pay with Staff", icon: "💵" }
             ].map((method) => (
               <label
@@ -387,7 +386,7 @@ function PaymentContent() {
 
         {/* Dynamic Payment Info */}
         <div className="animate-fade-in">
-          {paymentMethod === "vnpay" && (
+          {(paymentMethod === "card" || paymentMethod === "raast") && (
             <div className="p-5 bg-orange-50/50 border border-orange-100 rounded-[28px] flex items-start gap-4 shadow-sm">
               <div className="w-10 h-10 bg-orange-100 rounded-xl flex items-center justify-center shrink-0">
                 <span className="text-xl">🛡️</span>

@@ -526,27 +526,23 @@ export class AdminAuthService {
       throw new BadRequestException('Email already verified');
     }
 
-    // Invalidate old tokens
-    await this.verificationTokenRepo
-      .createQueryBuilder()
-      .update(AdminEmailVerificationToken)
-      .set({ isUsed: true })
-      .where('userId = :userId', { userId: user.id })
-      .andWhere('isUsed = :isUsed', { isUsed: false })
-      .execute();
-
     // Generate new token
     const verificationToken = crypto.randomBytes(32).toString('hex');
     const expiresAt = new Date();
     expiresAt.setHours(expiresAt.getHours() + 1); // 1 hour expiry
 
-    const emailVerificationToken = this.verificationTokenRepo.create({
-      userId: user.id,
-      email: user.email,
-      token: verificationToken,
-      expiresAt,
-    });
-    await this.verificationTokenRepo.save(emailVerificationToken);
+    // Reuse/replace existing verification record atomically to respect unique email constraint
+    // and handle concurrent resend requests safely (also invalidates any previous token).
+    await this.verificationTokenRepo.upsert(
+      {
+        userId: user.id,
+        email: user.email,
+        token: verificationToken,
+        expiresAt,
+        isUsed: false,
+      },
+      ['email'],
+    );
 
     // Send verification email
     await this.emailService.sendAdminVerificationEmail(

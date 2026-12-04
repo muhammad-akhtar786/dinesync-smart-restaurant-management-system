@@ -1,11 +1,13 @@
 import {
   Injectable,
+  Inject,
   NotFoundException,
   ConflictException,
   ForbiddenException,
   BadRequestException,
   Logger,
   Optional,
+  forwardRef,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In, Not, IsNull } from 'typeorm';
@@ -29,6 +31,7 @@ export class OrderService {
     private readonly tableRepository: Repository<Table>,
     @InjectRepository(MenuItem)
     private readonly menuItemRepository: Repository<MenuItem>,
+    @Inject(forwardRef(() => OrderGateway))
     private readonly orderGateway: OrderGateway,
     @Optional()
     private readonly notificationsService?: NotificationsService,
@@ -91,7 +94,7 @@ export class OrderService {
     let maxPrepTimeMinutes = 0;
 
     // Batch fetch all menu items in one query instead of a loop
-    const menuItemIds = createOrderDto.items.map((i) => i.menuItemId);
+    const menuItemIds = createOrderDto.items.map((i) => i.id);
     const menuItems = await this.menuItemRepository.find({
       where: { id: In(menuItemIds) },
       select: ['id', 'prepTimeMinutes'],
@@ -100,7 +103,7 @@ export class OrderService {
     const menuItemMap = new Map(menuItems.map((item) => [item.id, item]));
 
     const enrichedItems = createOrderDto.items.map((item) => {
-      const menuItem = menuItemMap.get(item.menuItemId);
+      const menuItem = menuItemMap.get(item.id);
       const prepTime = menuItem?.prepTimeMinutes || 0;
       if (prepTime > maxPrepTimeMinutes) {
         maxPrepTimeMinutes = prepTime;
