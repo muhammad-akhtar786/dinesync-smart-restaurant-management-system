@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { getDataSourceToken } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
@@ -8,8 +9,20 @@ describe('AppController', () => {
   beforeAll(async () => {
     app = await Test.createTestingModule({
       controllers: [AppController],
-      providers: [AppService],
+      providers: [
+        AppService,
+        {
+          provide: getDataSourceToken(),
+          useValue: {
+            query: jest.fn(),
+          },
+        },
+      ],
     }).compile();
+  });
+
+  afterAll(async () => {
+    await app.close();
   });
 
   describe('getHello', () => {

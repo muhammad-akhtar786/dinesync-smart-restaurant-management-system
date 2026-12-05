@@ -4,7 +4,7 @@ import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useApp } from "@/lib/context";
-import { orderApi, vnpayApi } from "@/lib/api";
+import { orderApi, paymentsApi, PaymentCapabilities } from "@/lib/api";
 import { Order } from "@/lib/types";
 import BottomNav from "@/components/BottomNav";
 
@@ -18,16 +18,16 @@ function PaymentContent() {
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"cash" | "vnpay">(
-    "vnpay",
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "raast">(
+    "card",
+  );
+  const [capabilities, setCapabilities] = useState<PaymentCapabilities | null>(
+    null,
   );
   const [billRequested, setBillRequested] = useState(false);
 
   // Calculate total from orders
-  const baseTotal = orders.reduce(
-    (sum, order) => sum + (Number(order.total) || 0),
-    0,
-  );
+  const baseTotal = orders.reduce((sum, order) => sum + (Number(order.total) || 0), 0);
 
   // Auto apply 10% discount if total > 100
   const isAutoDiscount = baseTotal > 100;
@@ -72,6 +72,7 @@ function PaymentContent() {
       setError("Failed to load orders");
     }
     setLoading(false);
+    paymentsApi.getCapabilities().then(setCapabilities).catch(() => {});
   }, [isAuthenticated, currentToken, router]);
 
   const handleRequestBill = async () => {
@@ -115,34 +116,26 @@ function PaymentContent() {
     setProcessing(true);
     setError("");
     try {
-      if (paymentMethod === "vnpay") {
-        // VNPay integration
-        // 1. Use numeric IDs for VNPay (Short, digits only, reliable)
-        const orderIds = orders.map((o) => String(o.id));
+      if (paymentMethod === "card" || paymentMethod === "raast") {
+        const primaryOrder = orders[0];
+        if (!primaryOrder) {
+          throw new Error("No order found for payment");
+        }
+        const orderId = primaryOrder.orderId || String(primaryOrder.id);
+        const response = await paymentsApi.createPayment(
+          {
+            orderId,
+            method: paymentMethod,
+          },
+          authToken || undefined,
+          currentToken || undefined,
+        );
 
-        // 2. Persist order info because VNPay ReturnURL/TxnRef has strict limits
-        localStorage.setItem("vnpay_token", currentToken);
-        localStorage.setItem("vnpay_order_ids", JSON.stringify(orderIds));
-
-        // 3. Prepare amount (VNPay expects VND)
-        const totalVnd = Math.round(finalTotal * 25000);
-
-        // 4. Use a clean return URL
-        // Prefer explicit env variable for production stability, fallback to current origin
-        const frontendBaseUrl = process.env.NEXT_PUBLIC_CUSTOMER_FRONTEND_URL || window.location.origin;
-        const returnUrl = `${frontendBaseUrl}/payment/vnpay-return`;
-
-        const response = await vnpayApi.createPayment({
-          orderIds,
-          totalAmount: totalVnd,
-          returnUrl,
-        });
-
-        if (response.success && response.paymentUrl) {
-          window.location.href = response.paymentUrl;
-          return; // Redirecting, so we don't need to do anything else
+        if (response.checkoutUrl) {
+          window.location.href = response.checkoutUrl;
+          return;
         } else {
-          throw new Error("Failed to create VNPay payment URL");
+          throw new Error("Failed to create Safepay checkout URL");
         }
       }
 
@@ -155,8 +148,8 @@ function PaymentContent() {
           orders.map((order) => {
             const orderId = order.orderId || String(order.id);
 
-            const orderTotal = Number(order.total) || 0;
             // Calculate per-order discount if total > 100
+            const orderTotal = Number(order.total) || 0;
             const perOrderDiscountAmount = isAutoDiscount
               ? orderTotal * 0.1
               : 0;
@@ -212,14 +205,14 @@ function PaymentContent() {
 
   if (!orders || orders.length === 0) {
     return (
-      <div className="min-h-screen bg-[#FFF9F2] flex items-center justify-center px-6">
-        <div className="bento-card p-8 text-center max-w-sm w-full space-y-4">
-          <p className="text-[#5C493E] font-medium">{error || "No orders to pay for"}</p>
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-gray-600">{error || "No orders to pay for"}</p>
           <Link
             href={`/order-tracking?token=${currentToken}`}
-            className="inline-flex px-6 py-3 rounded-full bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm transition-colors"
+            className="text-orange-600 hover:text-orange-700 font-semibold mt-4 inline-block"
           >
-            Back to Orders
+            Back to Menu
           </Link>
         </div>
       </div>
@@ -227,13 +220,13 @@ function PaymentContent() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FFF9F2] pb-32">
+    <div className="min-h-screen bg-ivory-100 pb-32">
       {/* Header */}
-      <div className="sticky top-0 z-30 backdrop-blur-xl bg-[#FFF9F2]/90 border-b border-orange-200/60 px-6 pt-6 pb-4 shadow-sm">
+      <div className="sticky top-0 z-30 backdrop-blur-xl bg-ivory-100/90 border-b border-slate-200/50 px-6 pt-6 pb-4 shadow-sm">
         <div className="flex items-center justify-between max-w-lg mx-auto">
           <div className="flex flex-col">
-            <h1 className="text-h2 !text-xl !leading-tight text-[#1F140E]">Checkout</h1>
-            <p className="text-[11px] font-bold text-orange-700 uppercase tracking-[0.16em]">Secure Table Billing</p>
+            <h1 className="text-h2 !text-xl !leading-tight">Checkout</h1>
+            <p className="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em]">Secure Gateway</p>
           </div>
         </div>
       </div>
@@ -241,8 +234,8 @@ function PaymentContent() {
       <div className="max-w-lg mx-auto px-6 pt-10 pb-20 space-y-10">
         {/* Error Message */}
         {error && (
-          <div className="p-5 bg-rose-50 border border-rose-200 rounded-[28px] text-rose-800 text-xs font-bold flex items-center gap-4 animate-fade-in shadow-sm">
-            <div className="w-10 h-10 bg-rose-100 rounded-2xl flex items-center justify-center flex-shrink-0 text-rose-600">
+          <div className="p-5 bg-red-50 border border-red-100 rounded-[28px] text-red-700 text-xs font-bold flex items-center gap-4 animate-fade-in shadow-sm">
+            <div className="w-10 h-10 bg-red-100 rounded-2xl flex items-center justify-center flex-shrink-0">
               <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                 <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
               </svg>
@@ -254,13 +247,13 @@ function PaymentContent() {
         {/* Order Summary */}
         <div className="bento-card !p-8">
           <div className="flex justify-between items-center mb-6">
-            <h2 className="text-h3 text-[#1F140E]">Order Summary</h2>
-            <span className="px-3 py-1 rounded-full bg-orange-100 text-orange-800 font-bold tracking-wider text-xs">
+            <h2 className="text-h3">Order Summary</h2>
+            <span className="badge badge-info tracking-widest !text-[9px]">
               {orders.length} {orders.length === 1 ? "Order" : "Orders"}
             </span>
           </div>
 
-          <div className="space-y-4 mb-6 pb-6 border-b border-orange-100">
+          <div className="space-y-4 mb-6 pb-6 border-b border-slate-100">
             {orders.map((order) =>
               order.items.map((item) => (
                 <div
@@ -268,17 +261,17 @@ function PaymentContent() {
                   className="flex justify-between items-center group"
                 >
                   <div className="flex items-center gap-4">
-                    <div className="w-10 h-10 bg-orange-50 rounded-xl flex items-center justify-center border border-orange-200 group-hover:bg-orange-100 transition-colors">
-                      <span className="text-xs font-black text-orange-700 tabular-nums">×{item.quantity}</span>
+                    <div className="w-10 h-10 bg-slate-50 rounded-xl flex items-center justify-center border border-slate-100 group-hover:bg-ivory-200 transition-colors">
+                      <span className="text-[10px] font-black text-slate-400">×{item.quantity}</span>
                     </div>
                     <div>
-                      <p className="text-sm font-bold text-[#1F140E] leading-tight">
+                      <p className="text-sm font-bold text-slate-800 leading-tight">
                         {item.menuItemName}
                       </p>
-                      <p className="text-xs text-[#7A6355] font-medium pt-0.5">Ordered Dish</p>
+                      <p className="text-[10px] text-slate-400 uppercase font-bold tracking-wider pt-0.5">Item Detail</p>
                     </div>
                   </div>
-                  <p className="text-sm font-black text-[#1F140E] tabular-nums">
+                  <p className="text-sm font-black text-slate-900">
                     ${(Number(item.totalPrice) || 0).toFixed(2)}
                   </p>
                 </div>
@@ -288,20 +281,20 @@ function PaymentContent() {
 
           {/* Price Breakdown */}
           <div className="space-y-3">
-            <div className="flex justify-between text-xs font-bold text-[#7A6355] uppercase tracking-wider">
+            <div className="flex justify-between text-xs font-bold text-slate-400 uppercase tracking-widest">
               <span>Subtotal</span>
-              <span className="tabular-nums text-[#1F140E]">${(Number(baseTotal) || 0).toFixed(2)}</span>
+              <span>${baseTotal.toFixed(2)}</span>
             </div>
             {discountAmount > 0 && (
-              <div className="flex justify-between items-center bg-emerald-50 p-3 rounded-2xl border border-emerald-200">
-                <span className="text-[11px] font-black text-emerald-700 uppercase tracking-wider">10% Off Applied</span>
-                <span className="text-xs font-black text-emerald-700 tabular-nums">-${(Number(discountAmount) || 0).toFixed(2)}</span>
+              <div className="flex justify-between items-center bg-green-50/50 p-3 rounded-2xl border border-green-100">
+                <span className="text-[10px] font-black text-green-600 uppercase tracking-widest">10% Off Applied</span>
+                <span className="text-xs font-black text-green-600">-${discountAmount.toFixed(2)}</span>
               </div>
             )}
-            <div className="flex justify-between items-baseline pt-4 border-t border-orange-100">
-              <span className="text-h3 !text-lg text-[#1F140E]">Final Total</span>
-              <span className="text-2xl font-black text-orange-700 tabular-nums">
-                ${(Number(finalTotal) || 0).toFixed(2)}
+            <div className="flex justify-between items-baseline pt-4 border-t border-slate-100">
+              <span className="text-h3 !text-lg">Final Total</span>
+              <span className="text-2xl font-black text-slate-900">
+                ${finalTotal.toFixed(2)}
               </span>
             </div>
           </div>
@@ -341,59 +334,50 @@ function PaymentContent() {
         {/* Payment Method Selection */}
         <div className="space-y-4">
           <div className="flex items-center justify-between px-2">
-            <h2 className="text-h3 text-[#1F140E]">Select Method</h2>
-            <p className="text-xs font-semibold text-[#7A6355]">Encrypted Payment</p>
+            <h2 className="text-h3">Select Method</h2>
+            <p className="text-caption !text-[10px]">Level 1 Encrypted</p>
           </div>
 
           <div className="space-y-3">
             {[
-              { id: "vnpay", label: "VNPay QR", sub: "Local Banks & Wallets" },
-              { id: "cash", label: "Table Cash", sub: "Pay with Staff" },
+              { id: "card", label: "Card (Safepay)", sub: "Visa / Mastercard", icon: "💳" },
+              ...(capabilities?.raast
+                ? [{ id: "raast", label: "Raast QR", sub: "Instant Bank Transfer", icon: "⚡" }]
+                : []),
+              { id: "cash", label: "Table Cash", sub: "Pay with Staff", icon: "💵" }
             ].map((method) => (
               <label
                 key={method.id}
-                className={`bento-card !p-4 flex items-center justify-between cursor-pointer group transition-all duration-300 relative overflow-hidden ${
-                  paymentMethod === method.id
-                    ? "ring-2 ring-orange-600 bg-orange-50/60 shadow-lg"
-                    : "bg-white border-orange-100 hover:border-orange-300"
-                }`}
+                className={`bento-card !p-4 flex items-center justify-between cursor-pointer group transition-all duration-500 relative overflow-hidden ${paymentMethod === method.id
+                  ? "ring-2 ring-slate-900 shadow-xl scale-[1.02]"
+                  : "bg-white/50 border-slate-100 opacity-70 hover:opacity-100"
+                  }`}
               >
-                <div className="flex items-center gap-4">
+                {paymentMethod === method.id && (
+                  <div className="absolute inset-0 bg-slate-900/5 -z-10 animate-fade-in" />
+                )}
+                <div className="flex items-center gap-5">
                   <input
                     type="radio"
                     name="payment"
                     value={method.id}
                     checked={paymentMethod === method.id}
-                    onChange={(e) => setPaymentMethod(e.target.value as "cash" | "vnpay")}
+                    onChange={(e) => setPaymentMethod(e.target.value as any)}
                     className="hidden"
                   />
-                  <div
-                    className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all duration-300 ${
-                      paymentMethod === method.id
-                        ? "bg-orange-600 text-white shadow-md shadow-orange-600/20"
-                        : "bg-orange-50 text-orange-700"
-                    }`}
-                  >
-                    {method.id === "vnpay" ? (
-                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
-                      </svg>
-                    ) : (
-                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
-                      </svg>
-                    )}
+                  <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl transition-all duration-300 ${paymentMethod === method.id ? "bg-slate-900 scale-110 rotate-3 shadow-lg" : "bg-slate-100 group-hover:scale-105"}`}>
+                    {method.icon}
                   </div>
                   <div className="flex flex-col">
-                    <span className={`text-sm font-black transition-colors ${paymentMethod === method.id ? "text-[#1F140E]" : "text-[#5C493E]"}`}>
+                    <span className={`text-sm font-black transition-colors ${paymentMethod === method.id ? "text-slate-900" : "text-slate-500"}`}>
                       {method.label}
                     </span>
-                    <span className="text-xs font-medium text-[#7A6355]">{method.sub}</span>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{method.sub}</span>
                   </div>
                 </div>
-                <div className={`w-6 h-6 rounded-full border-2 transition-all flex items-center justify-center ${paymentMethod === method.id ? "border-orange-600 bg-orange-600" : "border-orange-200 group-hover:border-orange-400"}`}>
+                <div className={`w-6 h-6 rounded-full border-2 transition-all flex items-center justify-center ${paymentMethod === method.id ? "border-slate-900 bg-slate-900" : "border-slate-200 group-hover:border-slate-400"}`}>
                   {paymentMethod === method.id && (
-                    <div className="w-2 h-2 bg-white rounded-full" />
+                    <div className="w-2 h-2 bg-white rounded-full animate-scale-in" />
                   )}
                 </div>
               </label>
@@ -403,27 +387,24 @@ function PaymentContent() {
 
         {/* Dynamic Payment Info */}
         <div className="animate-fade-in">
-          {paymentMethod === "vnpay" && (
-            <div className="p-5 bg-amber-50 border border-amber-200 rounded-[24px] flex items-start gap-4 shadow-sm">
-              <div className="w-10 h-10 bg-amber-100 text-amber-700 rounded-xl flex items-center justify-center shrink-0">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                </svg>
+          {(paymentMethod === "card" || paymentMethod === "raast") && (
+            <div className="p-5 bg-orange-50/50 border border-orange-100 rounded-[28px] flex items-start gap-4 shadow-sm">
+              <div className="w-10 h-10 bg-orange-100 rounded-xl flex items-center justify-center shrink-0">
+                <span className="text-xl">🛡️</span>
               </div>
-              <p className="text-xs text-amber-950 leading-relaxed pt-1">
-                You will be redirected to <span className="font-bold">VNPay Portal</span>. Supports VietQR, domestic banks, and international cards.
+              <p className="text-xs text-orange-800 leading-relaxed pt-1">
+                You will be redirected to the secure Safepay checkout to complete your card payment.
               </p>
             </div>
           )}
 
+
           {paymentMethod === "cash" && (
-            <div className="p-5 bg-emerald-50 border border-emerald-200 rounded-[24px] flex items-start gap-4">
-              <div className="w-10 h-10 bg-emerald-100 text-emerald-700 rounded-xl flex items-center justify-center shrink-0">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
+            <div className="p-5 bg-purple-50/40 border border-purple-100 rounded-[28px] flex items-start gap-4">
+              <div className="w-10 h-10 bg-purple-100 rounded-xl flex items-center justify-center shrink-0">
+                <span className="text-xl">🏃</span>
               </div>
-              <p className="text-xs text-emerald-950 leading-relaxed pt-1 font-medium">
+              <p className="text-xs text-purple-800 leading-relaxed pt-1 font-medium">
                 Our staff member will be at your table momentarily to assist with cash payment.
               </p>
             </div>
@@ -435,19 +416,20 @@ function PaymentContent() {
           <button
             onClick={handlePayment}
             disabled={processing}
-            className="w-full py-5 bg-orange-600 hover:bg-orange-700 text-white rounded-[24px] font-black text-base shadow-xl shadow-orange-600/25 hover:scale-[1.01] active:scale-[0.98] transition-all disabled:opacity-50 relative overflow-hidden"
+            className="w-full py-5 bg-slate-900 text-white rounded-[28px] font-black text-base shadow-2xl hover:shadow-slate-300 hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50 relative overflow-hidden group"
           >
+            <div className="absolute inset-0 bg-gradient-to-r from-emerald-400 to-cyan-400 opacity-0 group-hover:opacity-10 transition-opacity" />
             <div className="flex items-center justify-center gap-3">
               {processing && (
-                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                <div className="w-5 h-5 border-3 border-white/30 border-t-white rounded-full animate-spin" />
               )}
-              <span>{processing ? "Processing..." : "Confirm & Pay"}</span>
+              <span>{processing ? "AUTHENTICATING..." : "AUTHORIZE PAYMENT"}</span>
             </div>
           </button>
 
           <button
             onClick={() => router.push(`/order-tracking?token=${currentToken}`)}
-            className="w-full py-4 text-[#7A6355] font-bold text-xs uppercase tracking-[0.2em] hover:text-orange-700 transition-colors"
+            className="w-full py-4 text-slate-400 font-bold text-xs uppercase tracking-[0.2em] hover:text-slate-900 transition-colors"
           >
             Go Back
           </button>

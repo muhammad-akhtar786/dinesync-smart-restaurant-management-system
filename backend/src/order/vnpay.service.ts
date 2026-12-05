@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { VNPay } from 'vnpay';
 import { ProductCode, VnpLocale } from 'vnpay/enums';
@@ -12,14 +12,16 @@ type VNPayReturnQuery = Record<string, string> & {
 
 @Injectable()
 export class VNPayService {
-    private vnpay: VNPay;
+    private readonly logger = new Logger(VNPayService.name);
+    private vnpay: VNPay | null = null;
 
     constructor(private readonly configService: ConfigService) {
         const tmnCode = this.configService.get<string>('VNPAY_TMN_CODE');
         const secureSecret = this.configService.get<string>('VNPAY_HASH_SECRET');
 
         if (!tmnCode || !secureSecret) {
-            throw new Error('VNPAY_TMN_CODE and VNPAY_HASH_SECRET are required');
+            this.logger.warn('VNPAY_TMN_CODE and VNPAY_HASH_SECRET are not configured; VNPay is disabled.');
+            return;
         }
 
         this.vnpay = new VNPay({
@@ -37,6 +39,9 @@ export class VNPayService {
         orderInfo?: string;
         returnUrl: string;
     }) {
+        if (!this.vnpay) {
+            throw new Error('VNPAY_TMN_CODE and VNPAY_HASH_SECRET are required');
+        }
         return this.vnpay.buildPaymentUrl({
             vnp_Amount: params.amount,
             vnp_IpAddr: params.ipAddr,
@@ -56,6 +61,10 @@ export class VNPayService {
             query.vnp_ResponseCode === undefined
         ) {
             throw new Error('Invalid VNPay return query');
+        }
+
+        if (!this.vnpay) {
+            throw new Error('VNPAY_TMN_CODE and VNPAY_HASH_SECRET are required');
         }
 
         return this.vnpay.verifyReturnUrl(

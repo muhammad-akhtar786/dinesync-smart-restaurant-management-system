@@ -94,7 +94,7 @@ export class OrderService {
     let maxPrepTimeMinutes = 0;
 
     // Batch fetch all menu items in one query instead of a loop
-    const menuItemIds = createOrderDto.items.map((i) => i.menuItemId);
+    const menuItemIds = createOrderDto.items.map((i) => i.id);
     const menuItems = await this.menuItemRepository.find({
       where: { id: In(menuItemIds) },
       select: ['id', 'prepTimeMinutes'],
@@ -103,7 +103,7 @@ export class OrderService {
     const menuItemMap = new Map(menuItems.map((item) => [item.id, item]));
 
     const enrichedItems = createOrderDto.items.map((item) => {
-      const menuItem = menuItemMap.get(item.menuItemId);
+      const menuItem = menuItemMap.get(item.id);
       const prepTime = menuItem?.prepTimeMinutes || 0;
       if (prepTime > maxPrepTimeMinutes) {
         maxPrepTimeMinutes = prepTime;

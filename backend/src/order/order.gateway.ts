@@ -433,6 +433,23 @@ export class OrderGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
   }
 
+  emitPaymentConfirmed(params: {
+    orderId: string;
+    paymentId: string;
+    restaurantId?: string | null;
+  }): void {
+    const rooms = [`order-${params.orderId}`];
+    if (params.restaurantId) {
+      rooms.push(`restaurant-${params.restaurantId}`);
+    }
+    this.server.to(rooms).emit('payment_confirmed', {
+      orderId: params.orderId,
+      paymentId: params.paymentId,
+      paymentStatus: 'PAID',
+      timestamp: new Date().toISOString(),
+    });
+  }
+
   broadcastAssistanceRequested(request: AssistanceRequest): void {
     if (!this.server || !request.restaurantId) {
       return;

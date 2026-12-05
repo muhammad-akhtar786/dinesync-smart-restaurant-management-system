@@ -23,6 +23,7 @@ import { SeedModule } from './seed/seed.module';
 import { AssistanceModule } from './assistance/assistance.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { GamesModule } from './games/games.module';
+import { PaymentsModule } from './payments/payments.module';
 import { databaseEntities } from './database/entities';
 
 @Module({
@@ -78,6 +79,7 @@ import { databaseEntities } from './database/entities';
     AssistanceModule,
     NotificationsModule,
     GamesModule,
+    PaymentsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

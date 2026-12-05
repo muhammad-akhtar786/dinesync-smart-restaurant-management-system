@@ -6,7 +6,8 @@ import * as nodemailer from 'nodemailer';
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
-  private transporter: nodemailer.Transporter;
+  private transporter: nodemailer.Transporter | null = null;
+  private isSmtpConfigured = false;
 
   constructor(private configService: ConfigService) {
     this.initializeTransporter();
@@ -15,14 +16,14 @@ export class EmailService {
   private getCustomerFrontendUrl(): string {
     return (
       this.configService.get<string>('CUSTOMER_FRONTEND_URL') ||
-      'http://localhost:3000'
+      'http://localhost:4000'
     );
   }
 
   private getAdminFrontendUrl(): string {
     return (
       this.configService.get<string>('ADMIN_FRONTEND_URL') ||
-      'http://localhost:3001'
+      'http://localhost:3000'
     );
   }
 
@@ -30,19 +31,20 @@ export class EmailService {
    * Initialize Gmail SMTP transporter
    */
   private initializeTransporter(): void {
-    const gmailUser = this.configService.get<string>('GMAIL_USER');
+    const gmailUser = this.configService.get<string>('GMAIL_USER')?.trim();
     const gmailAppPassword =
-      this.configService.get<string>('GMAIL_APP_PASSWORD');
+      this.configService.get<string>('GMAIL_APP_PASSWORD')?.trim();
 
     if (!gmailUser || !gmailAppPassword) {
+      this.isSmtpConfigured = false;
+      this.transporter = null;
       this.logger.warn(
-        '⚠️  Gmail credentials not configured. Using console fallback for email sending.',
+        '⚠️  Gmail credentials not configured (GMAIL_USER and/or GMAIL_APP_PASSWORD missing). Using development fallback without SMTP.',
       );
-      this.logger.warn(
-        'Set GMAIL_USER and GMAIL_APP_PASSWORD environment variables to enable Gmail SMTP.',
-      );
+      return;
     }
 
+    this.isSmtpConfigured = true;
     this.transporter = nodemailer.createTransport({
       host: 'smtp.gmail.com',
       port: 587,
@@ -278,7 +280,14 @@ export class EmailService {
   ): Promise<boolean> {
     try {
       const verificationUrl = `${this.getAdminFrontendUrl()}/verify-email?token=${verificationToken}`;
-      const gmailUser = this.configService.get<string>('GMAIL_USER');
+      if (!this.isSmtpConfigured || !this.transporter) {
+        this.logger.warn(
+          `📧 [DEV FALLBACK] Admin verification email not sent via SMTP (missing credentials) for ${email}. Target page: ${this.getAdminFrontendUrl()}/verify-email`,
+        );
+        return false;
+      }
+
+      const gmailUser = this.configService.get<string>('GMAIL_USER')?.trim();
 
       const htmlContent = `
         <!DOCTYPE html>
@@ -340,10 +349,11 @@ export class EmailService {
       this.logger.log(`📧 Admin verification email sent to ${email}. Message ID: ${info.messageId}`);
       return true;
     } catch (error) {
-      this.logger.error('❌ Error sending admin verification email:', error);
+      this.logger.error(
+        `❌ Error sending admin verification email to ${email}: ${(error as Error).message}`,
+      );
       this.logger.warn(
-        `📧 [FALLBACK] Admin Email Verification Link (${email}):`,
-        `${this.getAdminFrontendUrl()}/verify-email?token=${verificationToken}`,
+        `📧 [FALLBACK] Admin verification email failed for ${email}. Target page: ${this.getAdminFrontendUrl()}/verify-email`,
       );
       return false;
     }

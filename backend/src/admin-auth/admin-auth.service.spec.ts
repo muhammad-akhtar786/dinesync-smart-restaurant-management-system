@@ -61,6 +61,7 @@ describe('AdminAuthService', () => {
     findOne: jest.fn(),
     create: jest.fn(),
     save: jest.fn(),
+    upsert: jest.fn(),
     createQueryBuilder: jest.fn(),
   };
 
@@ -432,5 +433,102 @@ describe('AdminAuthService', () => {
         expect(mockJwtService.signAsync).not.toHaveBeenCalled();
       },
     );
+  });
+
+  describe('email verification and resend', () => {
+    it('should resend verification by upserting token on email and sending email', async () => {
+      const user = {
+        id: 'user-1',
+        email: 'admin@restaurant.com',
+        full_name: 'Admin User',
+        isEmailVerified: false,
+      };
+      mockUserRepo.findOne.mockResolvedValue(user);
+      mockVerificationTokenRepo.upsert.mockResolvedValue({});
+      mockEmailService.sendAdminVerificationEmail.mockResolvedValue(true);
+
+      const res = await service.resendVerification('admin@restaurant.com');
+
+      expect(res).toEqual({ message: 'Verification email sent' });
+      expect(mockVerificationTokenRepo.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 'user-1',
+          email: 'admin@restaurant.com',
+          isUsed: false,
+          token: expect.any(String),
+          expiresAt: expect.any(Date),
+        }),
+        ['email'],
+      );
+      expect(mockEmailService.sendAdminVerificationEmail).toHaveBeenCalledWith(
+        'admin@restaurant.com',
+        'Admin User',
+        expect.any(String),
+      );
+    });
+
+    it('should handle multiple resend requests without duplicate key errors and generate distinct tokens', async () => {
+      const user = {
+        id: 'user-1',
+        email: 'admin@restaurant.com',
+        full_name: 'Admin User',
+        isEmailVerified: false,
+      };
+      mockUserRepo.findOne.mockResolvedValue(user);
+      mockVerificationTokenRepo.upsert.mockResolvedValue({});
+      mockEmailService.sendAdminVerificationEmail.mockResolvedValue(true);
+
+      await service.resendVerification('admin@restaurant.com');
+      await service.resendVerification('admin@restaurant.com');
+
+      expect(mockVerificationTokenRepo.upsert).toHaveBeenCalledTimes(2);
+      const firstToken =
+        mockVerificationTokenRepo.upsert.mock.calls[0][0].token;
+      const secondToken =
+        mockVerificationTokenRepo.upsert.mock.calls[1][0].token;
+      expect(firstToken).not.toBe(secondToken);
+    });
+
+    it('should reject resendVerification for already verified account', async () => {
+      mockUserRepo.findOne.mockResolvedValue({
+        id: 'user-1',
+        email: 'admin@restaurant.com',
+        isEmailVerified: true,
+      });
+
+      await expect(
+        service.resendVerification('admin@restaurant.com'),
+      ).rejects.toThrow(new BadRequestException('Email already verified'));
+      expect(mockVerificationTokenRepo.upsert).not.toHaveBeenCalled();
+    });
+
+    it('should reject expired verification token', async () => {
+      const expiredDate = new Date(Date.now() - 60 * 1000);
+      mockVerificationTokenRepo.findOne.mockResolvedValue({
+        id: 'tok-1',
+        userId: 'user-1',
+        token: 'expired-token',
+        isUsed: false,
+        expiresAt: expiredDate,
+      });
+
+      await expect(service.verifyEmail('expired-token')).rejects.toThrow(
+        new BadRequestException('Verification token expired'),
+      );
+    });
+
+    it('should reject already used verification token', async () => {
+      mockVerificationTokenRepo.findOne.mockResolvedValue({
+        id: 'tok-1',
+        userId: 'user-1',
+        token: 'used-token',
+        isUsed: true,
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      });
+
+      await expect(service.verifyEmail('used-token')).rejects.toThrow(
+        new BadRequestException('Verification token already used'),
+      );
+    });
   });
 });
