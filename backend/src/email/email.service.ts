@@ -16,14 +16,14 @@ export class EmailService {
   private getCustomerFrontendUrl(): string {
     return (
       this.configService.get<string>('CUSTOMER_FRONTEND_URL') ||
-      'http://localhost:3000'
+      'http://localhost:4000'
     );
   }
 
   private getAdminFrontendUrl(): string {
     return (
       this.configService.get<string>('ADMIN_FRONTEND_URL') ||
-      'http://localhost:3001'
+      'http://localhost:3000'
     );
   }
 
