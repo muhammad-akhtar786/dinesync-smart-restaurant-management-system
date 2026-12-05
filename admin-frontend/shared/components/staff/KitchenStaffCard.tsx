@@ -45,41 +45,39 @@ export const KitchenStaffCard: React.FC<KitchenStaffCardProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-[1.75rem] border border-slate-200/10 shadow-md hover:shadow-2xl hover:-translate-y-1 hover:scale-[1.005] transition-all duration-300 p-6 flex flex-col gap-4 group relative">
+    <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.05)] hover:shadow-[0_10px_24px_-4px_rgba(15,23,42,0.1)] transition-shadow duration-150 p-5 flex flex-col gap-4 group relative">
       {/* Header */}
-      <div className="flex justify-between items-start">
-        <div className="flex items-center gap-3">
+      <div className="flex justify-between items-start gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           {/* Avatar */}
-          <div className="w-12 h-12 bg-slate-100 rounded-xl flex items-center justify-center">
-            <ChefHat className="w-6 h-6 text-slate-700" />
+          <div className="w-11 h-11 bg-orange-100 border border-orange-200 rounded-xl flex items-center justify-center shrink-0">
+            <ChefHat className="w-5 h-5 text-orange-700" strokeWidth={1.9} />
           </div>
 
           {/* Name & Email */}
-          <div>
-            <h4 className="text-xl font-bold text-gray-900">{staff.full_name}</h4>
-            <div className="flex items-center gap-1.5 text-sm text-gray-500 font-medium">
-              <Mail className="w-3.5 h-3.5" />
-              <span>{staff.email}</span>
+          <div className="min-w-0">
+            <h4 className="text-lg font-bold text-[#1F140E] truncate">{staff.full_name}</h4>
+            <div className="flex items-center gap-1.5 text-sm text-[#6B5447] font-medium truncate">
+              <Mail className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{staff.email}</span>
             </div>
           </div>
         </div>
 
         {/* Status Badge */}
-        <div>{getStatusBadge()}</div>
+        <div className="shrink-0">{getStatusBadge()}</div>
       </div>
 
-
-
       {/* Actions */}
-      <div className="mt-auto pt-4 border-t border-gray-50 flex gap-2 opacity-50 group-hover:opacity-100 transition-opacity relative">
+      <div className="mt-auto pt-3 border-t border-slate-100 flex gap-2 relative">
         {/* Edit Button */}
         <button
           onClick={() => onEdit(staff)}
-          className="flex-1 py-2.5 rounded-xl text-xs font-bold transition-all bg-slate-200 hover:bg-slate-300 text-slate-800"
+          className="flex-1 py-2 rounded-xl text-xs font-semibold transition-colors bg-orange-50 hover:bg-orange-100 text-orange-900 border border-orange-200/70"
           disabled={staff.status === 'DELETED'}
         >
           <div className="flex items-center justify-center gap-1.5">
-            <Edit2 className="w-4 h-4" />
+            <Edit2 className="w-3.5 h-3.5" />
             <span>Edit</span>
           </div>
         </button>
@@ -88,7 +86,8 @@ export const KitchenStaffCard: React.FC<KitchenStaffCardProps> = ({
         <div className="relative">
           <button
             onClick={() => setShowMenu(!showMenu)}
-            className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center transition-colors"
+            aria-label={`More actions for ${staff.full_name}`}
+            className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center transition-colors"
           >
             <MoreVertical className="w-4 h-4 text-slate-700" />
           </button>

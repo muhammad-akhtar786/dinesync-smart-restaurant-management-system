@@ -37,7 +37,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Use lazy initialization for state that comes from sessionStorage
   const [token, setTokenState] = useState<string | null>(() => {
     if (typeof window !== 'undefined') {
-      return sessionStorage.getItem(STORAGE_KEY_TOKEN);
+      const stored = sessionStorage.getItem(STORAGE_KEY_TOKEN);
+      if (stored && stored !== 'null' && stored !== 'undefined') {
+        return stored;
+      }
     }
     return null;
   });
@@ -99,10 +102,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   });
 
   const setToken = useCallback((newToken: string | null) => {
-    setTokenState(newToken);
+    const cleanToken =
+      newToken && newToken !== 'null' && newToken !== 'undefined'
+        ? newToken
+        : null;
+    setTokenState(cleanToken);
     if (typeof window !== 'undefined') {
-      if (newToken) {
-        sessionStorage.setItem(STORAGE_KEY_TOKEN, newToken);
+      if (cleanToken) {
+        sessionStorage.setItem(STORAGE_KEY_TOKEN, cleanToken);
       } else {
         sessionStorage.removeItem(STORAGE_KEY_TOKEN);
       }

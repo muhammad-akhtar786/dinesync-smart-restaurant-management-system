@@ -45,54 +45,54 @@ export const WaiterCard: React.FC<WaiterCardProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-[1.75rem] border border-slate-200/10 shadow-md hover:shadow-2xl hover:-translate-y-1 hover:scale-[1.005] transition-all duration-300 p-6 flex flex-col gap-4 group relative">
+    <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.05)] hover:shadow-[0_10px_24px_-4px_rgba(15,23,42,0.1)] transition-shadow duration-150 p-5 flex flex-col gap-4 group relative">
       {/* Header */}
-      <div className="flex justify-between items-start">
-        <div className="flex items-center gap-3">
+      <div className="flex justify-between items-start gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           {/* Avatar */}
-          <div className="w-12 h-12 bg-slate-100 rounded-xl flex items-center justify-center">
-            <User className="w-6 h-6 text-slate-700" />
+          <div className="w-11 h-11 bg-sky-100 border border-sky-200 rounded-xl flex items-center justify-center shrink-0">
+            <User className="w-5 h-5 text-sky-700" strokeWidth={1.9} />
           </div>
 
           {/* Name & Email */}
-          <div>
-            <h4 className="text-xl font-bold text-gray-900">{waiter.full_name}</h4>
-            <div className="flex items-center gap-1.5 text-sm text-gray-500 font-medium">
-              <Mail className="w-3.5 h-3.5" />
-              <span>{waiter.email}</span>
+          <div className="min-w-0">
+            <h4 className="text-lg font-bold text-[#1F140E] truncate">{waiter.full_name}</h4>
+            <div className="flex items-center gap-1.5 text-sm text-[#6B5447] font-medium truncate">
+              <Mail className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{waiter.email}</span>
             </div>
           </div>
         </div>
 
         {/* Status Badge */}
-        <div>{getStatusBadge()}</div>
+        <div className="shrink-0">{getStatusBadge()}</div>
       </div>
 
       {/* Stats */}
-      <div className="flex items-center gap-2 bg-slate-50 rounded-xl p-3">
-        <div className="bg-slate-100 p-2 rounded-lg">
-          <Table2 className="w-5 h-5 text-slate-700" />
+      <div className="flex items-center gap-3 bg-orange-50/70 border border-orange-200/70 rounded-xl p-3">
+        <div className="bg-white border border-orange-200 p-2 rounded-lg">
+          <Table2 className="w-4 h-4 text-orange-700" strokeWidth={1.9} />
         </div>
         <div>
-          <p className="text-xs font-bold uppercase tracking-wide text-gray-400">
+          <p className="text-xs font-bold uppercase tracking-wide text-[#7A6355]">
             Assigned Tables
           </p>
-          <p className="text-lg font-bold text-gray-900">
+          <p className="text-lg font-bold text-[#1F140E] tabular-nums">
             {waiter.assignedTablesCount}
           </p>
         </div>
       </div>
 
       {/* Actions */}
-      <div className="mt-auto pt-4 border-t border-gray-50 flex gap-2 opacity-50 group-hover:opacity-100 transition-opacity relative">
+      <div className="mt-auto pt-3 border-t border-orange-100 flex gap-2 relative">
         {/* Edit Button */}
         <button
           onClick={() => onEdit(waiter)}
-          className="flex-1 py-2.5 rounded-xl text-xs font-bold transition-all bg-slate-200 hover:bg-slate-300 text-slate-800"
+          className="flex-1 py-2 rounded-xl text-xs font-semibold transition-colors bg-orange-50 hover:bg-orange-100 text-orange-900 border border-orange-200/70"
           disabled={waiter.status === 'DELETED'}
         >
           <div className="flex items-center justify-center gap-1.5">
-            <Edit2 className="w-4 h-4" />
+            <Edit2 className="w-3.5 h-3.5" />
             <span>Edit</span>
           </div>
         </button>
@@ -101,7 +101,8 @@ export const WaiterCard: React.FC<WaiterCardProps> = ({
         <div className="relative">
           <button
             onClick={() => setShowMenu(!showMenu)}
-            className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center transition-colors"
+            aria-label={`More actions for ${waiter.full_name}`}
+            className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center transition-colors"
           >
             <MoreVertical className="w-4 h-4 text-slate-700" />
           </button>

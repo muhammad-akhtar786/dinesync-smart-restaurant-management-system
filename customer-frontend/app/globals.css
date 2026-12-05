@@ -1,53 +1,59 @@
 @import "tailwindcss";
+@config "../tailwind.config.ts";
 
 @layer base {
   :root {
-    /* Bento Minimalist Palette */
-    --ivory-50: #FEFEFE;
-    --ivory-100: #FDFCFA;
-    --ivory-200: #F8F7F4;
+    /* Warm Mediterranean Culinary Palette */
+    --ivory-50: #FFFDF9;
+    --ivory-100: #FFF8F0;
+    --ivory-200: #FFEEDC;
 
-    --slate-50: #F8F9FA;
-    --slate-100: #F1F3F5;
-    --slate-200: #E9ECEF;
-    --slate-300: #DEE2E6;
-    --slate-400: #CED4DA;
-    --slate-500: #ADB5BD;
-    --slate-600: #868E96;
-    --slate-700: #495057;
-    --slate-800: #343A40;
-    --slate-900: #212529;
+    --brand-primary: #EA580C;
+    --brand-primary-hover: #C2410C;
+    --brand-secondary: #D97706;
+    --brand-soft: #FFF1E6;
 
     /* Semantic */
     --success-bg: #D1FAE5;
     --success-text: #065F46;
-    --warning-bg: #FED7AA;
-    --warning-text: #C2410C;
-    --danger-bg: #FEE2E2;
-    --danger-text: #991B1B;
-    --info-bg: #DBEAFE;
-    --info-text: #1E40AF;
+    --warning-bg: #FEF3C7;
+    --warning-text: #B45309;
+    --danger-bg: #FFE4E6;
+    --danger-text: #BE123C;
+    --info-bg: #FFEDD5;
+    --info-text: #9A3412;
 
     /* Base Colors mapping */
-    --bg-primary: var(--ivory-100);
-    --bg-secondary: var(--ivory-200);
+    --bg-primary: #FFF8F0;
+    --bg-secondary: #FFEEDC;
     --bg-card: #FFFFFF;
-    --text-primary: #1F2937;
-    --text-secondary: #6B7280;
-    --text-muted: #9CA3AF;
-    --border-default: var(--slate-200);
-  }
-
-  * {
-    transition: color 0.2s, background-color 0.2s, border-color 0.2s, transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s;
+    --text-primary: #1F140E;
+    --text-secondary: #5C493E;
+    --text-muted: #7A6355;
+    --border-default: rgba(154, 52, 18, 0.12);
   }
 
   body {
     background-color: var(--bg-primary);
+    background-image:
+      radial-gradient(circle at 12% 0%, rgba(251, 146, 60, 0.14) 0%, transparent 42%),
+      radial-gradient(circle at 90% 10%, rgba(245, 158, 11, 0.10) 0%, transparent 38%);
+    background-attachment: fixed;
     color: var(--text-primary);
     font-family: var(--font-plus-jakarta), system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    caret-color: #EA580C;
+  }
+
+  ::selection {
+    background-color: #EA580C;
+    color: #FFFFFF;
+  }
+
+  :focus-visible {
+    outline: 2px solid #EA580C;
+    outline-offset: 2px;
   }
 
   html {
@@ -58,43 +64,46 @@
 
 @layer components {
   .bento-card {
-    @apply bg-white rounded-[28px] border border-slate-200/50 shadow-sm hover:-translate-y-1 hover:scale-[1.01] transition-all duration-300 p-6;
+    @apply bg-white rounded-2xl border border-orange-200/70 transition-all duration-150 p-5;
+    box-shadow: 0 4px 16px -4px rgba(154, 52, 18, 0.08);
+  }
 
-    &:hover {
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.08);
+  @media (hover: hover) {
+    .bento-card:hover {
+      box-shadow: 0 14px 30px -8px rgba(194, 65, 12, 0.14);
     }
   }
 
   .btn-primary {
-    @apply bg-slate-700 hover:bg-slate-800 text-white px-5 py-3 rounded-2xl font-bold text-sm shadow-lg hover:shadow-xl hover:-translate-y-0.5 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply bg-orange-600 hover:bg-orange-700 text-white px-5 py-3 rounded-xl font-bold text-sm shadow-md shadow-orange-600/20 active:scale-[0.99] transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed;
   }
 
   .btn-secondary {
-    @apply bg-slate-200 hover:bg-slate-300 text-slate-800 px-5 py-3 rounded-2xl font-bold text-sm shadow-md hover:shadow-lg hover:-translate-y-px active:scale-[0.98] transition-all duration-200;
+    @apply bg-orange-50 hover:bg-orange-100 text-orange-900 border border-orange-200 px-5 py-3 rounded-xl font-bold text-sm active:scale-[0.99] transition-colors duration-150;
   }
 
   .input-field {
-    @apply w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:border-slate-900 focus:ring-4 focus:ring-slate-900/5 transition-all duration-200;
+    @apply w-full px-4 py-3 bg-white border border-orange-200 rounded-xl text-sm font-medium text-[#1F140E] placeholder-[#8C7365] focus:outline-none focus:border-orange-600 focus:ring-4 focus:ring-orange-500/15 transition-colors duration-150;
   }
 
   .badge {
-    @apply inline-flex items-center px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider;
+    @apply inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider;
   }
 
   .badge-success {
-    @apply bg-green-100 text-green-700;
+    @apply bg-emerald-100 text-emerald-800;
   }
 
   .badge-warning {
-    @apply bg-orange-100 text-orange-700;
+    @apply bg-amber-100 text-amber-800;
   }
 
   .badge-danger {
-    @apply bg-red-100 text-red-700;
+    @apply bg-rose-100 text-rose-800;
   }
 
   .badge-info {
-    @apply bg-blue-100 text-blue-700;
+    @apply bg-orange-100 text-orange-800;
   }
 
   .container-safe {
@@ -102,31 +111,43 @@
   }
 
   .text-h1 {
-    @apply text-3xl font-extrabold text-slate-900 tracking-tight;
+    @apply text-3xl font-extrabold text-[#1F140E] tracking-tight leading-tight;
   }
 
   .text-h2 {
-    @apply text-2xl font-extrabold text-slate-900 tracking-tight;
+    @apply text-2xl font-extrabold text-[#1F140E] tracking-tight leading-tight;
   }
 
   .text-h3 {
-    @apply text-lg font-bold text-slate-900;
+    @apply text-lg font-bold text-[#1F140E];
   }
 
   .text-body-lg {
-    @apply text-base font-medium text-slate-800;
+    @apply text-base font-medium text-[#3D2B22];
   }
 
   .text-body {
-    @apply text-sm font-medium text-slate-600;
+    @apply text-sm font-medium text-[#5C493E];
   }
 
   .text-caption {
-    @apply text-xs font-semibold text-slate-400 uppercase tracking-wide;
+    @apply text-xs font-semibold text-[#7A6355] uppercase tracking-wide;
   }
 }
 
 @layer utilities {
+  .bg-ivory-50 {
+    background-color: #FFFDF9;
+  }
+
+  .bg-ivory-100 {
+    background-color: #FFF8F0;
+  }
+
+  .bg-ivory-200 {
+    background-color: #FFEEDC;
+  }
+
   .safe-bottom {
     padding-bottom: env(safe-area-inset-bottom, 20px);
   }

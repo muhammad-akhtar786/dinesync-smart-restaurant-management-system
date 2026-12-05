@@ -336,16 +336,16 @@ export default function MenuClient({
   if (!isAuthenticated && !initialData) return null;
 
   return (
-    <div className="min-h-screen bg-ivory-100 pb-[240px]">
+    <div className="min-h-screen bg-[#FFF8F0] pb-[240px]">
       {/* Header Title (Scrolls away) */}
-      <div className="bg-ivory-100 px-6 pt-10 pb-6 transition-all duration-300">
+      <div className="px-6 pt-10 pb-6 transition-all duration-300">
         <div className="flex justify-between items-center">
           <div>
-            <h1 className="text-h1 tracking-tight">Crave something?</h1>
+            <h1 className="text-h1 tracking-tight text-[#1F140E]">Crave something?</h1>
             {tableNumber && (
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-900 text-white rounded-full mt-2 shadow-sm">
-                <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                <span className="text-[10px] font-black uppercase tracking-widest leading-none">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-orange-600 text-white rounded-full mt-2.5 shadow-md shadow-orange-600/20">
+                <div className="w-2 h-2 rounded-full bg-amber-300 animate-pulse" />
+                <span className="text-[11px] font-black uppercase tracking-wider leading-none">
                   Table {tableNumber}
                 </span>
               </div>
@@ -355,13 +355,13 @@ export default function MenuClient({
       </div>
 
       {/* Sticky Search & Filters (Stays at the top) */}
-      <div className="sticky top-0 z-30 bg-ivory-100/80 backdrop-blur-xl border-b border-slate-200/50 pt-2 shadow-sm transition-all duration-300">
+      <div className="sticky top-0 z-30 bg-[#FFF8F0]/90 backdrop-blur-xl border-b border-orange-200/60 pt-2 shadow-sm transition-all duration-300">
         <div className="py-4 space-y-4">
           {/* Search Bar Container */}
           <div className="px-6 flex gap-3">
             <div className="relative flex-1 group">
               <svg
-                className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 group-focus-within:text-slate-900 transition-colors"
+                className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-orange-600/70 group-focus-within:text-orange-600 transition-colors"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -375,7 +375,7 @@ export default function MenuClient({
               </svg>
               <input
                 type="text"
-                placeholder="Search flavors..."
+                placeholder="Search dishes, ingredients..."
                 value={searchQuery}
                 onChange={(e) => {
                   const newQuery = e.target.value;
@@ -387,17 +387,18 @@ export default function MenuClient({
                     showChefRecommended,
                   );
                 }}
-                className="w-full bg-white border border-slate-200 rounded-[28px] py-4 pl-12 pr-4 text-sm font-medium focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-all shadow-sm"
+                className="w-full bg-white border border-orange-200 rounded-2xl py-3.5 pl-12 pr-4 text-sm font-medium text-[#1F140E] placeholder:text-[#8C7365] focus:border-orange-600 focus:ring-4 focus:ring-orange-500/15 transition-colors shadow-xs"
               />
             </div>
 
             <div className="relative sort-dropdown">
               <button
                 onClick={() => setShowSortDropdown(!showSortDropdown)}
-                className={`w-14 h-full rounded-[28px] border flex items-center justify-center shadow-sm transition-all ${showSortDropdown ? "bg-slate-900 border-slate-900 ring-4 ring-slate-900/10" : "bg-white border-slate-200 hover:border-slate-900"}`}
+                aria-label="Sort and filter menu"
+                className={`w-13 h-full rounded-2xl border flex items-center justify-center shadow-xs transition-colors ${showSortDropdown ? "bg-orange-600 border-orange-600 ring-4 ring-orange-500/15" : "bg-white border-orange-200 hover:border-orange-500"}`}
               >
                 <svg
-                  className={`w-5 h-5 transition-colors ${showSortDropdown ? "text-white" : "text-slate-600"}`}
+                  className={`w-5 h-5 transition-colors ${showSortDropdown ? "text-white" : "text-orange-700"}`}
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -412,26 +413,18 @@ export default function MenuClient({
               </button>
 
               {showSortDropdown && (
-                <div className="absolute top-16 right-0 w-64 bg-white/95 backdrop-blur-xl rounded-[32px] shadow-2xl border border-slate-100 p-6 z-50 animate-scale-in origin-top-right">
-                  <div className="space-y-6">
+                <div className="absolute top-15 right-0 w-64 bg-white rounded-3xl shadow-[0_20px_48px_-12px_rgba(15,23,42,0.22)] border border-slate-200/80 p-5 z-50 animate-scale-in origin-top-right overscroll-contain">
+                  <div className="space-y-5">
                     <div>
-                      <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-4 px-1">
+                      <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-3 px-1">
                         Sort by
                       </h4>
-                      <div className="space-y-2">
+                      <div className="space-y-1.5">
                         {[
-                          { id: "name", label: "Alphabetical", icon: "A-Z" },
-                          {
-                            id: "popularity",
-                            label: "Most Popular",
-                            icon: "🔥",
-                          },
-                          { id: "asc", label: "Price: Low to High", icon: "↓" },
-                          {
-                            id: "desc",
-                            label: "Price: High to Low",
-                            icon: "↑",
-                          },
+                          { id: "name", label: "Alphabetical", hint: "A–Z" },
+                          { id: "popularity", label: "Most Popular", hint: "Top" },
+                          { id: "asc", label: "Price: Low to High", hint: "Asc" },
+                          { id: "desc", label: "Price: High to Low", hint: "Desc" },
                         ].map((option) => (
                           <button
                             key={option.id}
@@ -445,15 +438,15 @@ export default function MenuClient({
                               );
                               setShowSortDropdown(false);
                             }}
-                            className={`w-full flex items-center justify-between px-4 py-3 rounded-2xl transition-all ${sortBy === option.id ? "bg-slate-900 text-white shadow-lg" : "hover:bg-slate-50 text-slate-600"}`}
+                            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-colors ${sortBy === option.id ? "bg-orange-600 text-white" : "hover:bg-orange-50 text-[#3D2B22]"}`}
                           >
-                            <span className="text-sm font-bold">
+                            <span className="text-sm font-semibold">
                               {option.label}
                             </span>
                             <span
-                              className={`text-xs font-black ${sortBy === option.id ? "text-white/40" : "text-slate-300"}`}
+                              className={`text-[11px] font-bold ${sortBy === option.id ? "text-white/75" : "text-slate-500"}`}
                             >
-                              {option.icon}
+                              {option.hint}
                             </span>
                           </button>
                         ))}
@@ -510,10 +503,10 @@ export default function MenuClient({
                     setShowChefRecommended(false);
                     updateUrl(searchQuery, null, sortBy, false);
                   }}
-                  className={`px-6 py-2.5 rounded-full text-xs font-black uppercase tracking-widest transition-all whitespace-nowrap ${
+                  className={`px-5 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all whitespace-nowrap ${
                     !selectedCategory && !showChefRecommended
-                      ? "bg-slate-900 text-white scale-105"
-                      : "bg-white text-slate-400 border border-slate-200 hover:border-slate-400"
+                      ? "bg-orange-600 text-white shadow-md shadow-orange-600/20"
+                      : "bg-white text-[#5C493E] border border-orange-200 hover:border-orange-500"
                   }`}
                 >
                   All
@@ -526,10 +519,10 @@ export default function MenuClient({
                       setShowChefRecommended(false);
                       updateUrl(searchQuery, category.id, sortBy, false);
                     }}
-                    className={`px-6 py-2.5 rounded-full text-xs font-black uppercase tracking-widest transition-all whitespace-nowrap ${
+                    className={`px-5 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all whitespace-nowrap ${
                       selectedCategory === category.id
-                        ? "bg-slate-900 text-white shadow-lg shadow-slate-200 scale-105"
-                        : "bg-white text-slate-400 border border-slate-200 hover:border-slate-400"
+                        ? "bg-orange-600 text-white shadow-md shadow-orange-600/20"
+                        : "bg-white text-[#5C493E] border border-orange-200 hover:border-orange-500"
                     }`}
                   >
                     {category.name}
@@ -551,18 +544,13 @@ export default function MenuClient({
           chefRecommendedItems.length > 0 && (
             <section className="space-y-6">
               <div className="flex items-end justify-between">
-                <div>
-                  <span className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
-                    Curated
-                  </span>
-                  <h2 className="text-h2 mt-1">Chef's Selection</h2>
-                </div>
+                <h2 className="text-h2 text-[#1F140E]">Chef&apos;s Selection</h2>
                 <button
                   onClick={() => {
                     setShowChefRecommended(true);
                     updateUrl(searchQuery, selectedCategory, sortBy, true);
                   }}
-                  className="text-[10px] font-black uppercase tracking-widest text-slate-900 border-b-2 border-slate-900 pb-0.5"
+                  className="text-xs font-extrabold uppercase tracking-wider text-orange-700 border-b-2 border-orange-600 pb-0.5 hover:text-orange-800"
                 >
                   Explore All
                 </button>
@@ -572,7 +560,7 @@ export default function MenuClient({
                 {chefRecommendedItems[0] && (
                   <Link
                     href={`/menu/${chefRecommendedItems[0].id}?token=${currentToken}`}
-                    className="col-span-6 h-[280px] bento-card p-0 overflow-hidden relative group active:scale-[0.98] transition-all"
+                    className="col-span-6 h-[280px] bento-card p-0 overflow-hidden relative group active:scale-[0.99] outline-1 -outline-offset-1 outline-black/10"
                   >
                     {chefRecommendedItems[0].primaryPhotoUrl ? (
                       <Image
@@ -581,7 +569,7 @@ export default function MenuClient({
                         )}
                         alt={chefRecommendedItems[0].name}
                         fill
-                        className="object-cover transition-transform duration-700 group-hover:scale-110"
+                        className="object-cover transition-transform duration-500 group-hover:scale-105"
                         unoptimized
                       />
                     ) : (
@@ -601,19 +589,19 @@ export default function MenuClient({
                         </svg>
                       </div>
                     )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-transparent to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#23140D]/90 via-[#23140D]/30 to-transparent" />
                     <div className="absolute bottom-0 left-0 p-6 text-white w-full text-left">
-                      <span className="inline-block bg-white/20 backdrop-blur-md rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-widest mb-2 border border-white/20">
+                      <span className="inline-block bg-amber-400 text-[#1F140E] rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-widest mb-2 shadow-sm">
                         House Special
                       </span>
                       <h3 className="text-2xl font-bold leading-tight line-clamp-1">
                         {chefRecommendedItems[0].name}
                       </h3>
                       <div className="flex justify-between items-center mt-2">
-                        <span className="text-xl font-black">
-                          ${chefRecommendedItems[0].price.toFixed(2)}
+                        <span className="text-xl font-extrabold text-amber-300 tabular-nums">
+                          ${(Number(chefRecommendedItems[0].price) || 0).toFixed(2)}
                         </span>
-                        <div className="w-10 h-10 rounded-full bg-white text-slate-900 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                        <div className="w-10 h-10 rounded-full bg-orange-600 text-white flex items-center justify-center shadow-lg shadow-orange-600/30 group-hover:scale-105 group-hover:bg-orange-500 transition-all">
                           <svg
                             className="w-5 h-5"
                             fill="none"
@@ -636,14 +624,14 @@ export default function MenuClient({
                   <Link
                     key={item.id}
                     href={`/menu/${item.id}?token=${currentToken}`}
-                    className="col-span-3 h-[200px] bento-card p-0 overflow-hidden relative group active:scale-[0.98] transition-all"
+                    className="col-span-3 h-[200px] bento-card p-0 overflow-hidden relative group active:scale-[0.99] outline-1 -outline-offset-1 outline-black/10"
                   >
                     {item.primaryPhotoUrl ? (
                       <Image
                         src={menuApi.getPhotoUrl(item.primaryPhotoUrl)}
                         alt={item.name}
                         fill
-                        className="object-cover transition-transform duration-700 group-hover:scale-110"
+                        className="object-cover transition-transform duration-500 group-hover:scale-105"
                         unoptimized
                       />
                     ) : (
@@ -663,12 +651,12 @@ export default function MenuClient({
                         </svg>
                       </div>
                     )}
-                    <div className="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-slate-900/60 to-transparent text-left">
+                    <div className="absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-[#23140D]/90 via-[#23140D]/40 to-transparent text-left">
                       <h3 className="text-sm font-bold text-white line-clamp-1">
                         {item.name}
                       </h3>
-                      <span className="text-xs font-black text-white/90">
-                        ${item.price.toFixed(2)}
+                      <span className="text-xs font-extrabold text-amber-300 tabular-nums">
+                        ${(Number(item.price) || 0).toFixed(2)}
                       </span>
                     </div>
                   </Link>
@@ -687,7 +675,7 @@ export default function MenuClient({
                   ? categories.find((c) => c.id === selectedCategory)?.name
                   : "Our Menu"}
             </h2>
-            <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+            <span className="text-xs font-bold uppercase tracking-wider text-orange-700 tabular-nums">
               {totalItems} items
             </span>
           </div>
@@ -703,13 +691,13 @@ export default function MenuClient({
                   className="group"
                 >
                   <div className="bento-card p-0 overflow-hidden h-full flex flex-col">
-                    <div className="aspect-square relative overflow-hidden bg-slate-50">
+                    <div className="aspect-square relative overflow-hidden bg-slate-100 outline-1 -outline-offset-1 outline-black/10">
                       {item.primaryPhotoUrl ? (
                         <Image
                           src={menuApi.getPhotoUrl(item.primaryPhotoUrl)}
                           alt={item.name}
                           fill
-                          className="object-cover transition-transform duration-500 group-hover:scale-110"
+                          className="object-cover transition-transform duration-300 group-hover:scale-105"
                           unoptimized
                           priority={index < 4}
                         />
@@ -732,7 +720,7 @@ export default function MenuClient({
                       )}
                       {item.isChefRecommended && (
                         <div className="absolute top-3 left-3">
-                          <div className="bg-slate-900 text-white rounded-full p-1.5 shadow-lg">
+                          <div className="bg-amber-400 text-[#1F140E] rounded-full p-1.5 shadow-lg">
                             <svg
                               className="w-3 h-3"
                               fill="currentColor"
@@ -745,14 +733,14 @@ export default function MenuClient({
                       )}
                     </div>
                     <div className="p-4 flex flex-col flex-1 text-left">
-                      <h3 className="text-sm font-bold text-slate-900 line-clamp-2 leading-tight mb-2 group-hover:underline">
+                      <h3 className="text-sm font-bold text-[#1F140E] line-clamp-2 leading-tight mb-2 group-hover:text-orange-700 transition-colors">
                         {item.name}
                       </h3>
                       <div className="mt-auto pt-2 flex items-center justify-between">
-                        <span className="text-sm font-black text-slate-900 tracking-tight">
-                          ${item.price.toFixed(2)}
+                        <span className="text-sm font-extrabold text-orange-700 tracking-tight tabular-nums">
+                          ${(Number(item.price) || 0).toFixed(2)}
                         </span>
-                        <div className="w-8 h-8 rounded-full border border-slate-200 flex items-center justify-center group-hover:bg-slate-900 group-hover:text-white group-hover:border-slate-900 transition-all">
+                        <div className="w-8 h-8 rounded-full bg-orange-50 text-orange-700 border border-orange-200 flex items-center justify-center group-hover:bg-orange-600 group-hover:text-white group-hover:border-orange-600 transition-all">
                           <svg
                             className="w-4 h-4"
                             fill="none"

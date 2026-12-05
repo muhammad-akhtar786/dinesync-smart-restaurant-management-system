@@ -48,141 +48,120 @@ export const Sidebar: React.FC = () => {
   }
 
   return (
-    <aside className="w-24 lg:w-64 bg-white rounded-[1.75rem] border border-slate-200/10 shadow-md flex flex-col h-full py-6 px-4 overflow-hidden">
+    <aside className="w-20 lg:w-64 bg-[#23140D] rounded-3xl border border-amber-900/40 shadow-[0_12px_32px_-8px_rgba(67,20,7,0.35)] flex flex-col h-full py-5 px-3 lg:px-4 overflow-hidden shrink-0">
       {/* Brand */}
-      <div className="flex items-center gap-3 px-2 mb-8 justify-center lg:justify-start shrink-0">
-        <div className="w-10 h-10 bg-slate-800 text-white rounded-2xl flex items-center justify-center shadow-lg">
-          <ChefHat className="w-6 h-6" />
+      <div className="flex items-center gap-3 px-2 mb-6 justify-center lg:justify-start shrink-0">
+        <div className="w-10 h-10 bg-gradient-to-br from-orange-500 to-amber-500 text-white rounded-xl flex items-center justify-center shadow-md shadow-orange-600/30 shrink-0">
+          <ChefHat className="w-5 h-5" strokeWidth={2.2} />
         </div>
-        <div className="hidden lg:block">
-          <span className="font-extrabold text-xl tracking-tight block leading-tight">
-            Smart
+        <div className="hidden lg:block min-w-0">
+          <span className="font-extrabold text-lg text-white tracking-tight block leading-tight">
+            DineSync
           </span>
-          <span className="text-gray-400 font-medium text-sm capitalize">
-            {user?.role?.toLowerCase() || "Admin"}
+          <span className="text-amber-300/80 font-semibold text-xs capitalize">
+            {user?.role?.toLowerCase().replace("_", " ") || "Admin"}
           </span>
         </div>
       </div>
 
       {/* Navigation - Scrollable context */}
-      <nav className="flex-1 space-y-2 flex flex-col items-center lg:items-stretch overflow-y-auto no-scrollbar pb-4">
+      <nav aria-label="Primary navigation" className="flex-1 space-y-1 flex flex-col items-center lg:items-stretch overflow-y-auto no-scrollbar pb-4">
         {/* Admin & Manager menu items */}
         {(user?.role?.toUpperCase() === "ADMIN" ||
           user?.role?.toUpperCase() === "MANAGER") &&
           menuItems.map((item) => {
             const Icon = item.icon;
-            const isActive = pathname === item.href;
+            const isActive =
+              item.href === "/"
+                ? pathname === "/"
+                : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-4 px-4 py-3.5 rounded-2xl transition-all group ${
+                title={item.label}
+                aria-current={isActive ? "page" : undefined}
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all duration-150 ${
                   isActive
-                    ? "bg-slate-800 text-white shadow-lg shadow-slate-200"
-                    : "text-gray-500 hover:text-slate-800 hover:bg-slate-50"
+                    ? "bg-orange-600 text-white font-semibold shadow-md shadow-orange-950/40"
+                    : "text-amber-100/75 font-medium hover:text-white hover:bg-white/10"
                 }`}
               >
-                <Icon
-                  className={`w-6 h-6 ${
-                    isActive ? "" : "group-hover:scale-110 transition-transform"
-                  }`}
-                />
-                <span
-                  className={`font-${isActive ? "bold" : "semibold"} hidden lg:block`}
-                >
-                  {item.label}
-                </span>
+                <Icon className="w-5 h-5 shrink-0" strokeWidth={isActive ? 2.25 : 1.75} />
+                <span className="hidden lg:block truncate">{item.label}</span>
               </Link>
             );
           })}
 
-        {/* Waiter Orders - visible to WAITER and ADMIN roles */}
-        {(user?.role?.toUpperCase() === "WAITER" ||
-          user?.role?.toUpperCase() === "ADMIN") && (
-          <Link
-            href="/waiter/orders"
-            className={`flex items-center gap-4 px-4 py-3.5 rounded-2xl transition-all group ${
-              pathname === "/waiter/orders"
-                ? "bg-slate-800 text-white shadow-lg shadow-slate-200"
-                : "text-gray-500 hover:text-slate-800 hover:bg-slate-50"
-            }`}
-          >
-            <ClipboardList
-              className={`w-6 h-6 ${
+        {(user?.role?.toUpperCase() === "ADMIN" ||
+          user?.role?.toUpperCase() === "WAITER") && (
+          <div className="w-full pt-3 mt-3 border-t border-white/10 space-y-1">
+            <span className="hidden lg:block px-3.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-amber-200/50">
+              Floor &amp; Kitchen
+            </span>
+
+            {/* Waiter Orders */}
+            <Link
+              href="/waiter/orders"
+              title="Waiter Orders"
+              aria-current={pathname === "/waiter/orders" ? "page" : undefined}
+              className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all duration-150 ${
                 pathname === "/waiter/orders"
-                  ? ""
-                  : "group-hover:scale-110 transition-transform"
+                  ? "bg-orange-600 text-white font-semibold shadow-md shadow-orange-950/40"
+                  : "text-amber-100/75 font-medium hover:text-white hover:bg-white/10"
               }`}
-            />
-            <span
-              className={`font-${pathname === "/waiter/orders" ? "bold" : "semibold"} hidden lg:block`}
             >
-              Waiter Orders
-            </span>
-          </Link>
-        )}
+              <ClipboardList className="w-5 h-5 shrink-0" strokeWidth={pathname === "/waiter/orders" ? 2.25 : 1.75} />
+              <span className="hidden lg:block truncate">Waiter Orders</span>
+            </Link>
 
-        {/* Waiter Tables - visible to WAITER and ADMIN roles */}
-        {user?.role?.toUpperCase() === "WAITER" && (
-          <Link
-            href="/waiter/tables"
-            className={`flex items-center gap-4 px-4 py-3.5 rounded-2xl transition-all group ${
-              pathname === "/waiter/tables"
-                ? "bg-slate-800 text-white shadow-lg shadow-slate-200"
-                : "text-gray-500 hover:text-slate-800 hover:bg-slate-50"
-            }`}
-          >
-            <Table2
-              className={`w-6 h-6 ${
-                pathname === "/waiter/tables"
-                  ? ""
-                  : "group-hover:scale-110 transition-transform"
-              }`}
-            />
-            <span
-              className={`font-${pathname === "/waiter/tables" ? "bold" : "semibold"} hidden lg:block`}
-            >
-              My Tables
-            </span>
-          </Link>
-        )}
+            {/* Waiter Tables */}
+            {user?.role?.toUpperCase() === "WAITER" && (
+              <Link
+                href="/waiter/tables"
+                title="My Tables"
+                aria-current={pathname === "/waiter/tables" ? "page" : undefined}
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all duration-150 ${
+                  pathname === "/waiter/tables"
+                    ? "bg-orange-600 text-white font-semibold shadow-md shadow-orange-950/40"
+                    : "text-amber-100/75 font-medium hover:text-white hover:bg-white/10"
+                }`}
+              >
+                <Table2 className="w-5 h-5 shrink-0" strokeWidth={pathname === "/waiter/tables" ? 2.25 : 1.75} />
+                <span className="hidden lg:block truncate">My Tables</span>
+              </Link>
+            )}
 
-        {/* Kitchen Display - visible to ADMIN role */}
-        {user?.role?.toUpperCase() === "ADMIN" && (
-          <Link
-            href="/kitchen"
-            className={`flex items-center gap-4 px-4 py-3.5 rounded-2xl transition-all group ${
-              pathname === "/kitchen"
-                ? "bg-slate-800 text-white shadow-lg shadow-slate-200"
-                : "text-gray-500 hover:text-slate-800 hover:bg-slate-50"
-            }`}
-          >
-            <Soup
-              className={`w-6 h-6 ${
-                pathname === "/kitchen"
-                  ? ""
-                  : "group-hover:scale-110 transition-transform"
-              }`}
-            />
-            <span
-              className={`font-${pathname === "/kitchen" ? "bold" : "semibold"} hidden lg:block`}
-            >
-              Kitchen
-            </span>
-          </Link>
+            {/* Kitchen Display */}
+            {user?.role?.toUpperCase() === "ADMIN" && (
+              <Link
+                href="/kitchen"
+                title="Kitchen Display"
+                aria-current={pathname === "/kitchen" ? "page" : undefined}
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all duration-150 ${
+                  pathname === "/kitchen"
+                    ? "bg-orange-600 text-white font-semibold shadow-md shadow-orange-950/40"
+                    : "text-amber-100/75 font-medium hover:text-white hover:bg-white/10"
+                }`}
+              >
+                <Soup className="w-5 h-5 shrink-0" strokeWidth={pathname === "/kitchen" ? 2.25 : 1.75} />
+                <span className="hidden lg:block truncate">Kitchen</span>
+              </Link>
+            )}
+          </div>
         )}
       </nav>
 
       {/* Footer Actions - Fixed at bottom */}
-      <div className="mt-auto pt-4 border-t border-slate-50 flex flex-col items-center lg:items-stretch shrink-0">
-        {/* Logout Button */}
+      <div className="mt-auto pt-3 border-t border-white/10 flex flex-col items-center lg:items-stretch shrink-0">
         <button
           onClick={handleLogout}
-          className="flex items-center gap-4 px-4 py-3.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-2xl transition-all group"
+          title="Logout"
+          className="flex items-center gap-3 px-3.5 py-2.5 text-rose-300 hover:text-white hover:bg-rose-600/25 rounded-xl text-sm font-semibold transition-colors duration-150"
         >
-          <LogOut className="w-6 h-6 group-hover:scale-110 transition-transform" />
-          <span className="font-semibold hidden lg:block">Logout</span>
+          <LogOut className="w-5 h-5 shrink-0" strokeWidth={1.75} />
+          <span className="hidden lg:block">Logout</span>
         </button>
       </div>
     </aside>

@@ -508,15 +508,15 @@ function ProfileContent() {
   return (
     <div className="min-h-screen bg-ivory-100 pb-[240px]">
       {/* Dynamic Header */}
-      <div className="sticky top-0 z-30 bg-ivory-100/80 backdrop-blur-xl border-b border-slate-200/50">
+      <div className="sticky top-0 z-30 bg-[#FFF8F0]/90 backdrop-blur-xl border-b border-orange-200/60">
         <div className="px-6 py-5 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <button
               onClick={() => router.back()}
-              className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center shadow-sm hover:border-slate-900 transition-all active:scale-95"
+              className="w-10 h-10 rounded-full bg-white border border-orange-200 flex items-center justify-center shadow-sm hover:border-orange-600 transition-all active:scale-95"
             >
               <svg
-                className="w-5 h-5"
+                className="w-5 h-5 text-[#1F140E]"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -529,12 +529,12 @@ function ProfileContent() {
                 />
               </svg>
             </button>
-            <h1 className="text-h2">Identity</h1>
+            <h1 className="text-h2 text-[#1F140E]">My Profile</h1>
           </div>
 
           <button
             onClick={handleLogout}
-            className="w-10 h-10 rounded-full bg-red-50 text-red-500 border border-red-100 flex items-center justify-center hover:bg-red-500 hover:text-white transition-all active:scale-90"
+            className="w-10 h-10 rounded-full bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center hover:bg-rose-600 hover:text-white transition-all active:scale-90"
           >
             <svg
               className="w-5 h-5"
@@ -557,9 +557,9 @@ function ProfileContent() {
         {/* Status Feedback */}
         {(success || error) && (
           <div
-            className={`p-4 rounded-2xl text-[10px] font-bold uppercase tracking-wider flex items-center gap-3 animate-fade-in ${success ? "bg-emerald-50 text-emerald-600 border border-emerald-100" : "bg-red-50 text-red-600 border border-red-100"}`}
+            className={`p-4 rounded-2xl text-xs font-bold flex items-center gap-3 animate-fade-in ${success ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-rose-50 text-rose-700 border border-rose-200"}`}
           >
-            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+            <svg className="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20">
               <path
                 fillRule="evenodd"
                 d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z"
@@ -573,13 +573,11 @@ function ProfileContent() {
         {/* Hero Profile Card */}
         <section className="space-y-6">
           <div className="bento-card bg-white p-8 group transition-all relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-slate-50 rounded-full -mr-16 -mt-16 blur-2xl opacity-50" />
-
             <div className="flex flex-col items-center text-center space-y-6">
               {/* Avatar Large */}
               <div className="relative">
                 <div
-                  className="w-32 h-32 rounded-[48px] overflow-hidden bg-white border-4 border-white shadow-2xl relative cursor-pointer group/avatar"
+                  className="w-32 h-32 rounded-[44px] overflow-hidden bg-orange-50 border-4 border-orange-100 shadow-xl relative cursor-pointer group/avatar"
                   onClick={() => fileInputRef.current?.click()}
                 >
                   {getProfileImage() ? (
@@ -591,23 +589,25 @@ function ProfileContent() {
                       unoptimized
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-5xl bg-slate-50">
-                      👤
+                    <div className="w-full h-full flex items-center justify-center bg-orange-50 text-orange-600">
+                      <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                      </svg>
                     </div>
                   )}
 
                   {uploadingPhoto && (
-                    <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center">
+                    <div className="absolute inset-0 bg-[#23140D]/60 backdrop-blur-sm flex items-center justify-center">
                       <div className="w-6 h-6 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                     </div>
                   )}
 
-                  <div className="absolute inset-0 bg-slate-900/0 group-hover/avatar:bg-slate-900/10 transition-colors" />
+                  <div className="absolute inset-0 bg-orange-950/0 group-hover/avatar:bg-orange-950/10 transition-colors" />
                 </div>
 
                 <button
                   onClick={() => fileInputRef.current?.click()}
-                  className="absolute -bottom-2 -right-2 w-10 h-10 bg-slate-900 text-white rounded-2xl flex items-center justify-center shadow-lg border-4 border-white active:scale-90"
+                  className="absolute -bottom-2 -right-2 w-10 h-10 bg-orange-600 hover:bg-orange-700 text-white rounded-2xl flex items-center justify-center shadow-lg border-4 border-white active:scale-90 transition-colors"
                 >
                   <svg
                     className="w-4 h-4"
@@ -639,20 +639,20 @@ function ProfileContent() {
               </div>
 
               <div className="space-y-1">
-                <h2 className="text-2xl font-black text-slate-900 leading-none">
+                <h2 className="text-2xl font-black text-[#1F140E] leading-none">
                   {firstName || lastName
                     ? `${firstName} ${lastName}`.trim()
                     : "Set Your Name"}
                 </h2>
-                <p className="text-sm font-medium text-slate-400">
+                <p className="text-sm font-medium text-[#7A6355]">
                   {customer?.email || "No email linked"}
                 </p>
               </div>
 
               <div className="flex gap-2">
-                <div className="px-4 py-2 bg-slate-50 rounded-full border border-slate-100 flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">
+                <div className="px-4 py-2 bg-emerald-50 rounded-full border border-emerald-200 flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  <span className="text-[10px] font-black uppercase tracking-widest text-emerald-800">
                     Verified Member
                   </span>
                 </div>
@@ -695,11 +695,11 @@ function ProfileContent() {
           {/* Order History Card */}
           <button
             onClick={handleViewOrderHistory}
-            className="bento-card bg-white p-6 text-left group hover:bg-slate-900 transition-all active:scale-95"
+            className="bento-card bg-white p-6 text-left group hover:bg-orange-600 hover:border-orange-600 transition-all active:scale-95"
           >
-            <div className="w-10 h-10 rounded-xl bg-slate-50 group-hover:bg-white/10 flex items-center justify-center mb-4 transition-colors">
+            <div className="w-10 h-10 rounded-xl bg-orange-50 text-orange-700 group-hover:bg-white/20 group-hover:text-white flex items-center justify-center mb-4 transition-colors">
               <svg
-                className="w-5 h-5 text-slate-400 group-hover:text-white"
+                className="w-5 h-5"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -712,10 +712,10 @@ function ProfileContent() {
                 />
               </svg>
             </div>
-            <h4 className="text-xs font-black uppercase tracking-widest text-slate-900 group-hover:text-white mb-1">
-              Journal
+            <h4 className="text-xs font-black uppercase tracking-widest text-[#1F140E] group-hover:text-white mb-1">
+              Orders
             </h4>
-            <p className="text-[10px] text-slate-400 group-hover:text-white/60 font-medium">
+            <p className="text-xs text-[#7A6355] group-hover:text-orange-100 font-medium">
               Order History
             </p>
           </button>
@@ -724,11 +724,11 @@ function ProfileContent() {
           <button
             onClick={() => setIsEditing(true)}
             disabled={customer?.googleId ? true : false}
-            className="bento-card bg-white p-6 text-left group hover:bg-slate-900 transition-all active:scale-95 disabled:opacity-50"
+            className="bento-card bg-white p-6 text-left group hover:bg-amber-600 hover:border-amber-600 transition-all active:scale-95 disabled:opacity-50"
           >
-            <div className="w-10 h-10 rounded-xl bg-slate-50 group-hover:bg-white/10 flex items-center justify-center mb-4 transition-colors">
+            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 group-hover:bg-white/20 group-hover:text-white flex items-center justify-center mb-4 transition-colors">
               <svg
-                className="w-5 h-5 text-slate-400 group-hover:text-white"
+                className="w-5 h-5"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -741,11 +741,11 @@ function ProfileContent() {
                 />
               </svg>
             </div>
-            <h4 className="text-xs font-black uppercase tracking-widest text-slate-900 group-hover:text-white mb-1">
+            <h4 className="text-xs font-black uppercase tracking-widest text-[#1F140E] group-hover:text-white mb-1">
               Details
             </h4>
-            <p className="text-[10px] text-slate-400 group-hover:text-white/60 font-medium">
-              Personal Information
+            <p className="text-xs text-[#7A6355] group-hover:text-amber-100 font-medium">
+              Personal Info
             </p>
           </button>
 
@@ -753,11 +753,11 @@ function ProfileContent() {
           {!customer?.isGoogleLogin && (
             <button
               onClick={() => setShowPasswordModal(true)}
-              className="bento-card bg-white p-6 text-left group hover:bg-slate-900 transition-all active:scale-95"
+              className="bento-card bg-white p-6 text-left group hover:bg-emerald-600 hover:border-emerald-600 transition-all active:scale-95"
             >
-              <div className="w-10 h-10 rounded-xl bg-slate-50 group-hover:bg-white/10 flex items-center justify-center mb-4 transition-colors">
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 group-hover:bg-white/20 group-hover:text-white flex items-center justify-center mb-4 transition-colors">
                 <svg
-                  className="w-5 h-5 text-slate-400 group-hover:text-white"
+                  className="w-5 h-5"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -770,11 +770,11 @@ function ProfileContent() {
                   />
                 </svg>
               </div>
-              <h4 className="text-xs font-black uppercase tracking-widest text-slate-900 group-hover:text-white mb-1">
-                Pass
+              <h4 className="text-xs font-black uppercase tracking-widest text-[#1F140E] group-hover:text-white mb-1">
+                Security
               </h4>
-              <p className="text-[10px] text-slate-400 group-hover:text-white/60 font-medium">
-                Auth Settings
+              <p className="text-xs text-[#7A6355] group-hover:text-emerald-100 font-medium">
+                Change Password
               </p>
             </button>
           )}
@@ -782,11 +782,11 @@ function ProfileContent() {
           {/* Help Card */}
           <button
             onClick={() => setShowFAQ(true)}
-            className="bento-card bg-white p-6 text-left group hover:bg-slate-900 transition-all active:scale-95"
+            className="bento-card bg-white p-6 text-left group hover:bg-[#23140D] hover:border-[#23140D] transition-all active:scale-95"
           >
-            <div className="w-10 h-10 rounded-xl bg-slate-50 group-hover:bg-white/10 flex items-center justify-center mb-4 transition-colors">
+            <div className="w-10 h-10 rounded-xl bg-orange-50 text-orange-700 group-hover:bg-white/20 group-hover:text-white flex items-center justify-center mb-4 transition-colors">
               <svg
-                className="w-5 h-5 text-slate-400 group-hover:text-white"
+                className="w-5 h-5"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -799,11 +799,11 @@ function ProfileContent() {
                 />
               </svg>
             </div>
-            <h4 className="text-xs font-black uppercase tracking-widest text-slate-900 group-hover:text-white mb-1">
-              Inquiry
+            <h4 className="text-xs font-black uppercase tracking-widest text-[#1F140E] group-hover:text-white mb-1">
+              Help
             </h4>
-            <p className="text-[10px] text-slate-400 group-hover:text-white/60 font-medium">
-              Help Center
+            <p className="text-xs text-[#7A6355] group-hover:text-orange-100 font-medium">
+              FAQ Center
             </p>
           </button>
         </section>

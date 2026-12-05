@@ -28,12 +28,12 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     const variants = {
       primary:
-        'bg-slate-700 hover:bg-slate-800 text-white shadow-lg hover:shadow-xl hover:-translate-y-0.5 hover:scale-[1.02] active:scale-[0.98]',
+        'bg-orange-600 hover:bg-orange-700 text-white shadow-md shadow-orange-600/20 hover:-translate-y-0.5 active:scale-[0.98]',
       secondary:
-        'bg-slate-200 hover:bg-slate-300 text-slate-800 shadow-md hover:shadow-lg hover:-translate-y-px active:scale-[0.98]',
+        'bg-orange-50 hover:bg-orange-100 text-orange-900 border border-orange-200 shadow-xs active:scale-[0.98]',
       danger:
-        'bg-red-600 hover:bg-red-700 text-white shadow-lg hover:shadow-xl hover:-translate-y-0.5 hover:scale-[1.02] active:scale-[0.98]',
-      ghost: 'bg-transparent hover:bg-slate-100 text-slate-700',
+        'bg-rose-600 hover:bg-rose-700 text-white shadow-md shadow-rose-600/20 hover:-translate-y-0.5 active:scale-[0.98]',
+      ghost: 'bg-transparent hover:bg-orange-50 text-[#5C493E]',
     };
 
     const sizes = {

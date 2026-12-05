@@ -1,8 +1,13 @@
 @import "tailwindcss";
+@config "../tailwind.config.ts";
 
 :root {
-  --background: #FDFCFA;
-  --foreground: #212529;
+  --background: #F7F1E7;
+  --surface: #FFFFFF;
+  --foreground: #1F140E;
+  --muted-foreground: #6B5447;
+  --border-subtle: rgba(154, 52, 18, 0.12);
+  --accent: #EA580C;
 }
 
 @theme inline {
@@ -10,13 +15,47 @@
   --color-foreground: var(--foreground);
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: 'Plus Jakarta Sans', sans-serif;
+@layer base {
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-plus-jakarta-sans), 'Plus Jakarta Sans', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    caret-color: var(--accent);
+  }
+
+  ::selection {
+    background: #EA580C;
+    color: #FFFFFF;
+  }
+
+  :focus-visible {
+    outline: 2px solid #EA580C;
+    outline-offset: 2px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(154, 52, 18, 0.22);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(154, 52, 18, 0.4);
+  }
 }
 
 @layer utilities {
+  .bg-ivory-200 {
+    background-color: #F7F1E7;
+  }
+
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }

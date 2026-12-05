@@ -27,7 +27,7 @@ function PaymentContent() {
   const [billRequested, setBillRequested] = useState(false);
 
   // Calculate total from orders
-  const baseTotal = orders.reduce((sum, order) => sum + order.total, 0);
+  const baseTotal = orders.reduce((sum, order) => sum + (Number(order.total) || 0), 0);
 
   // Auto apply 10% discount if total > 100
   const isAutoDiscount = baseTotal > 100;
@@ -149,10 +149,11 @@ function PaymentContent() {
             const orderId = order.orderId || String(order.id);
 
             // Calculate per-order discount if total > 100
+            const orderTotal = Number(order.total) || 0;
             const perOrderDiscountAmount = isAutoDiscount
-              ? order.total * 0.1
+              ? orderTotal * 0.1
               : 0;
-            const perOrderFinalTotal = order.total - perOrderDiscountAmount;
+            const perOrderFinalTotal = orderTotal - perOrderDiscountAmount;
 
             const perOrderPaymentData = {
               paymentMethod,
@@ -271,7 +272,7 @@ function PaymentContent() {
                     </div>
                   </div>
                   <p className="text-sm font-black text-slate-900">
-                    ${item.totalPrice.toFixed(2)}
+                    ${(Number(item.totalPrice) || 0).toFixed(2)}
                   </p>
                 </div>
               )),
@@ -392,7 +393,7 @@ function PaymentContent() {
                 <span className="text-xl">🛡️</span>
               </div>
               <p className="text-xs text-orange-800 leading-relaxed pt-1">
-                You will be redirected to <span className="font-bold">VNPay Portal</span>. Supports VietQR, domestic banks, and international cards.
+                You will be redirected to the secure Safepay checkout to complete your card payment.
               </p>
             </div>
           )}

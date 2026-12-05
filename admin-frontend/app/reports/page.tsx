@@ -270,99 +270,99 @@ export default function ReportsPage() {
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 mb-5">
         {/* Total Revenue */}
-        <div className="bg-slate-700 text-white rounded-[1.75rem] shadow-md hover:shadow-xl transition-all p-6">
+        <div className="bg-[#23140D] border border-[#3D2418] text-white rounded-[1.75rem] shadow-lg shadow-orange-950/20 hover:shadow-xl transition-all p-6">
           <div className="flex items-start justify-between mb-4">
-            <div className="w-12 h-12 bg-white/10 rounded-2xl flex items-center justify-center">
+            <div className="w-12 h-12 bg-orange-600/25 text-amber-300 border border-orange-400/25 rounded-2xl flex items-center justify-center">
               <DollarSign className="w-6 h-6" />
             </div>
             {revenueGrowth !== null && (
               <div
                 className={`px-3 py-1 rounded-full ${
                   revenueGrowth >= 0
-                    ? "bg-green-500/20 text-green-300"
-                    : "bg-red-500/20 text-red-300"
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "bg-rose-500/20 text-rose-300"
                 }`}
               >
-                <span className="text-xs font-bold uppercase tracking-wide">
+                <span className="text-xs font-bold uppercase tracking-wide tabular-nums">
                   {revenueGrowth >= 0 ? "+" : ""}
-                  {revenueGrowth.toFixed(1)}%
+                  {(Number(revenueGrowth) || 0).toFixed(1)}%
                 </span>
               </div>
             )}
           </div>
-          <div className="text-3xl font-extrabold mb-1">
-            ${stats.totalRevenue.toLocaleString()}
+          <div className="text-3xl font-extrabold mb-1 tabular-nums">
+            ${(Number(stats.totalRevenue) || 0).toLocaleString()}
           </div>
-          <div className="text-sm font-medium text-white/70">Total Revenue</div>
+          <div className="text-sm font-medium text-amber-200/75">Total Revenue</div>
         </div>
 
         {/* Total Orders */}
-        <div className="bg-white rounded-[1.75rem] border border-slate-200/10 shadow-md hover:shadow-xl transition-all p-6">
+        <div className="bg-white rounded-[1.75rem] border border-orange-200/70 shadow-sm hover:shadow-md transition-all p-6">
           <div className="flex items-start justify-between mb-4">
-            <div className="w-12 h-12 bg-slate-100 rounded-2xl flex items-center justify-center">
-              <ShoppingCart className="w-6 h-6 text-slate-700" />
+            <div className="w-12 h-12 bg-orange-100 rounded-2xl flex items-center justify-center">
+              <ShoppingCart className="w-6 h-6 text-orange-700" />
             </div>
             {ordersGrowth !== null && (
               <div
                 className={`px-3 py-1 rounded-full ${
                   ordersGrowth >= 0
-                    ? "bg-green-100 text-green-700"
-                    : "bg-red-100 text-red-700"
+                    ? "bg-emerald-100 text-emerald-700"
+                    : "bg-rose-100 text-rose-700"
                 }`}
               >
-                <span className="text-xs font-bold uppercase tracking-wide">
+                <span className="text-xs font-bold uppercase tracking-wide tabular-nums">
                   {ordersGrowth >= 0 ? "+" : ""}
-                  {ordersGrowth.toFixed(1)}%
+                  {(Number(ordersGrowth) || 0).toFixed(1)}%
                 </span>
               </div>
             )}
           </div>
-          <div className="text-3xl font-extrabold text-gray-900 mb-1">
-            {stats.totalOrders.toLocaleString()}
+          <div className="text-3xl font-extrabold text-[#1F140E] mb-1 tabular-nums">
+            {(Number(stats.totalOrders) || 0).toLocaleString()}
           </div>
-          <div className="text-sm font-medium text-gray-500">Total Orders</div>
+          <div className="text-sm font-medium text-[#6B5447]">Total Orders</div>
         </div>
 
         {/* Average Order Value */}
-        <div className="bg-white rounded-[1.75rem] border border-slate-200/10 shadow-md hover:shadow-xl transition-all p-6">
+        <div className="bg-white rounded-[1.75rem] border border-orange-200/70 shadow-sm hover:shadow-md transition-all p-6">
           <div className="flex items-start justify-between mb-4">
-            <div className="w-12 h-12 bg-slate-100 rounded-2xl flex items-center justify-center">
-              <TrendingUp className="w-6 h-6 text-slate-700" />
+            <div className="w-12 h-12 bg-amber-100 rounded-2xl flex items-center justify-center">
+              <TrendingUp className="w-6 h-6 text-amber-700" />
             </div>
             {avgOrderGrowth !== null && (
               <div
                 className={`px-3 py-1 rounded-full ${
                   avgOrderGrowth >= 0
                     ? "bg-orange-100 text-orange-700"
-                    : "bg-red-100 text-red-700"
+                    : "bg-rose-100 text-rose-700"
                 }`}
               >
-                <span className="text-xs font-bold uppercase tracking-wide">
+                <span className="text-xs font-bold uppercase tracking-wide tabular-nums">
                   {avgOrderGrowth >= 0 ? "+" : ""}
-                  {avgOrderGrowth.toFixed(1)}%
+                  {(Number(avgOrderGrowth) || 0).toFixed(1)}%
                 </span>
               </div>
             )}
           </div>
-          <div className="text-3xl font-extrabold text-gray-900 mb-1">
-            ${stats.averageOrderValue.toFixed(2)}
+          <div className="text-3xl font-extrabold text-[#1F140E] mb-1 tabular-nums">
+            ${(Number(stats.averageOrderValue) || 0).toFixed(2)}
           </div>
-          <div className="text-sm font-medium text-gray-500">Avg Order</div>
+          <div className="text-sm font-medium text-[#6B5447]">Avg Order</div>
         </div>
 
         {/* Top Selling Item */}
-        <div className="bg-white rounded-[1.75rem] border border-slate-200/10 shadow-md hover:shadow-xl transition-all p-6">
+        <div className="bg-white rounded-[1.75rem] border border-orange-200/70 shadow-sm hover:shadow-md transition-all p-6">
           <div className="flex items-start justify-between mb-4">
-            <div className="w-12 h-12 bg-slate-100 rounded-2xl flex items-center justify-center">
-              <Calendar className="w-6 h-6 text-slate-700" />
+            <div className="w-12 h-12 bg-emerald-100 rounded-2xl flex items-center justify-center">
+              <Calendar className="w-6 h-6 text-emerald-700" />
             </div>
-            <div className="px-3 py-1 rounded-full bg-blue-100 text-blue-700">
+            <div className="px-3 py-1 rounded-full bg-amber-100 text-amber-800">
               <span className="text-xs font-bold uppercase tracking-wide">
                 Best
               </span>
             </div>
           </div>
-          <div className="text-lg font-bold text-gray-900 mb-1 truncate">
+          <div className="text-lg font-bold text-[#1F140E] mb-1 truncate">
             {stats.topSellingItem}
           </div>
           <div className="text-sm font-medium text-gray-500">

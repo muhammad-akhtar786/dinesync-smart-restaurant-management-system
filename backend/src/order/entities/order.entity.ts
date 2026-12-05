@@ -76,6 +76,15 @@ export interface OrderItem {
   specialInstructions?: string;
 }
 
+const decimalTransformer = {
+  to: (value: number | null | undefined) => value,
+  from: (value: string | number | null | undefined): number | null => {
+    if (value === null || value === undefined) return null;
+    const parsed = parseFloat(String(value));
+    return Number.isNaN(parsed) ? null : parsed;
+  },
+};
+
 @Entity('orders')
 export class Order {
   @PrimaryGeneratedColumn()
@@ -112,22 +121,22 @@ export class Order {
   @Column({ type: 'text', nullable: true })
   specialRequests: string;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2 })
+  @Column({ type: 'decimal', precision: 10, scale: 2, transformer: decimalTransformer })
   subtotal: number;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2 })
+  @Column({ type: 'decimal', precision: 10, scale: 2, transformer: decimalTransformer })
   tax: number;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2 })
+  @Column({ type: 'decimal', precision: 10, scale: 2, transformer: decimalTransformer })
   total: number;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
+  @Column({ type: 'decimal', precision: 10, scale: 2, default: 0, transformer: decimalTransformer })
   discountPercentage: number;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
+  @Column({ type: 'decimal', precision: 10, scale: 2, default: 0, transformer: decimalTransformer })
   discountAmount: number;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true, transformer: decimalTransformer })
   finalTotal: number;
 
   @Column({ type: 'varchar', length: 50, nullable: true })

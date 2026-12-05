@@ -1,4 +1,4 @@
-import { OrderStatus } from '../entities/order.entity';
+import { OrderItem, OrderItemModifier, OrderStatus } from '../entities/order.entity';
 import {
   IsString,
   IsNotEmpty,
@@ -14,32 +14,66 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
-export class OrderItemModifierDto {
+export class OrderItemModifierDto implements OrderItemModifier {
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  name: string;
+  id?: string;
 
+  @IsOptional()
+  @IsString()
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  optionId?: string;
+
+  @IsOptional()
+  @IsString()
+  optionName?: string;
+
+  @IsOptional()
+  @IsString()
+  modifierOptionId?: string;
+
+  @IsOptional()
+  @IsString()
+  modifierOptionName?: string;
+
+  @IsOptional()
   @IsNumber()
   @Min(0)
-  price: number;
+  price?: number;
 }
 
-export class OrderItemDto {
+export class OrderItemDto implements OrderItem {
   @IsString()
   @IsNotEmpty()
   id: string;
 
   @IsString()
   @IsNotEmpty()
-  name: string;
+  menuItemId: string;
 
-  @IsNumber()
-  @Min(0)
-  price: number;
+  @IsString()
+  @IsNotEmpty()
+  menuItemName: string;
 
   @IsInt()
   @Min(1)
   quantity: number;
+
+  @IsNumber()
+  @Min(0)
+  unitPrice: number;
+
+  @IsNumber()
+  @Min(0)
+  totalPrice: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  prepTimeMinutes?: number;
 
   @IsOptional()
   @IsArray()
@@ -49,7 +83,7 @@ export class OrderItemDto {
 
   @IsOptional()
   @IsString()
-  notes?: string;
+  specialInstructions?: string;
 }
 
 export class CreateOrderDto {

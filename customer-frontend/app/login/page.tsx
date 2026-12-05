@@ -206,14 +206,13 @@ function LoginContent() {
   }
 
   return (
-    <div className="min-h-screen bg-ivory-100 flex flex-col items-center justify-center p-6 isolate relative">
+    <div className="min-h-screen bg-[#FFF8F0] flex flex-col items-center justify-center p-6 isolate relative">
       <div className="w-full max-w-md space-y-8 relative z-10">
         {/* Brand Header */}
-        <div className="flex flex-col items-center space-y-4 mb-4 relative z-20">
-          <div className="bento-card p-0 !rounded-[24px] flex items-center justify-center w-20 h-20 bg-slate-800 shadow-xl overflow-hidden group">
-            <div className="absolute inset-0 "></div>
+        <div className="flex flex-col items-center space-y-3 mb-4 relative z-20">
+          <div className="w-20 h-20 rounded-[26px] flex items-center justify-center bg-gradient-to-br from-orange-600 to-amber-600 shadow-xl shadow-orange-600/25">
             <svg
-              className="w-10 h-10 text-white relative z-10"
+              className="w-10 h-10 text-white"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -226,24 +225,29 @@ function LoginContent() {
               />
             </svg>
           </div>
-          <p className="text-caption tracking-widest text-slate-400 font-bold">
-            Premium Ordering
-          </p>
+          <div className="text-center">
+            <p className="text-xs font-extrabold tracking-widest uppercase text-orange-700">
+              DineSync Kitchen
+            </p>
+            <p className="text-sm font-medium text-[#5C493E]">
+              Freshly crafted table ordering
+            </p>
+          </div>
         </div>
 
         <div className="bento-card relative z-30">
           <div className="mb-8 flex justify-between items-center bg-white">
-            <h1 className="text-h2">
+            <h1 className="text-h2 text-[#1F140E]">
               {activeTab === "login" ? "Sign In" : "Register"}
             </h1>
-            <div className="flex bg-slate-100 p-1 rounded-2xl">
+            <div className="flex bg-orange-50 border border-orange-200/70 p-1 rounded-2xl">
               <button
                 type="button"
                 onClick={() => setActiveTab("login")}
                 className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
                   activeTab === "login"
-                    ? "bg-white shadow-sm text-slate-900"
-                    : "text-slate-500 hover:text-slate-700"
+                    ? "bg-orange-600 shadow-sm text-white"
+                    : "text-[#7A6355] hover:text-orange-700"
                 }`}
               >
                 Login
@@ -253,8 +257,8 @@ function LoginContent() {
                 onClick={() => setActiveTab("signup")}
                 className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
                   activeTab === "signup"
-                    ? "bg-white shadow-sm text-slate-900"
-                    : "text-slate-500 hover:text-slate-700"
+                    ? "bg-orange-600 shadow-sm text-white"
+                    : "text-[#7A6355] hover:text-orange-700"
                 }`}
               >
                 Join
@@ -392,10 +396,10 @@ function LoginContent() {
 
           <div className="relative my-8">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-slate-100"></div>
+              <div className="w-full border-t border-orange-100"></div>
             </div>
-            <div className="relative flex justify-center text-[9px] uppercase font-black text-slate-400 tracking-widest">
-              <span className="bg-white px-4">Social Access</span>
+            <div className="relative flex justify-center text-[10px] uppercase font-bold text-[#7A6355] tracking-widest">
+              <span className="bg-white px-4">Or Continue With</span>
             </div>
           </div>
 
@@ -403,7 +407,7 @@ function LoginContent() {
             <button
               type="button"
               onClick={handleGoogleLogin}
-              className="flex items-center justify-center gap-3 py-3.5 border border-slate-200 rounded-2xl hover:bg-slate-50 hover:border-slate-300 transition-all font-bold text-sm text-slate-700 group active:scale-95"
+              className="flex items-center justify-center gap-3 py-3.5 border border-orange-200 bg-white rounded-2xl hover:bg-orange-50 hover:border-orange-300 transition-all font-bold text-sm text-[#1F140E] group active:scale-95"
             >
               <svg
                 className="w-5 h-5 group-hover:scale-110 transition-transform"
@@ -431,10 +435,10 @@ function LoginContent() {
             <button
               type="button"
               onClick={handleGuestLogin}
-              className="flex items-center justify-center gap-3 py-3.5 border border-slate-200 rounded-2xl hover:bg-slate-50 hover:border-slate-300 transition-all font-bold text-sm text-slate-700 group active:scale-95"
+              className="flex items-center justify-center gap-3 py-3.5 border border-orange-200 bg-orange-50/70 rounded-2xl hover:bg-orange-100 hover:border-orange-400 transition-all font-bold text-sm text-orange-800 group active:scale-95"
             >
               <svg
-                className="w-5 h-5 group-hover:scale-110 transition-transform text-slate-400 group-hover:text-slate-600"
+                className="w-5 h-5 group-hover:scale-110 transition-transform text-orange-600"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -451,14 +455,11 @@ function LoginContent() {
           </div>
         </div>
 
-        <div className="flex flex-col items-center space-y-2 opacity-50 hover:opacity-100 transition-opacity">
-          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-            Powered by
-          </p>
+        <div className="flex flex-col items-center space-y-1.5">
           <div className="flex items-center gap-2">
-            <div className="w-5 h-5 bg-slate-900 rounded-md"></div>
-            <span className="text-xs font-black text-slate-900 tracking-tight">
-              SMART RESTAURANT
+            <div className="w-3 h-3 bg-orange-600 rounded-sm"></div>
+            <span className="text-xs font-black text-[#5C493E] tracking-tight">
+              DineSync Smart Dining
             </span>
           </div>
         </div>

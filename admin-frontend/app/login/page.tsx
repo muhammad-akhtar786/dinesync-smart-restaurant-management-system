@@ -106,8 +106,8 @@ function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 px-4">
-      <Card className="w-full max-w-md p-8">
+    <div className="min-h-screen flex items-center justify-center bg-[#F7F1E7] px-4 py-10">
+      <Card className="w-full max-w-md p-8 border-orange-200/80 shadow-[0_20px_50px_-14px_rgba(124,45,18,0.18)]">
         {showEmailSentMessage ? (
           // Email verification message
           <div className="text-center">
@@ -173,14 +173,16 @@ function LoginForm() {
           <>
             <div className="text-center mb-8">
               <div className="flex justify-center mb-4">
-                <ChefHat className="h-12 w-12 text-blue-600" />
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-orange-600 to-amber-500 text-white flex items-center justify-center shadow-lg shadow-orange-600/25">
+                  <ChefHat className="h-9 w-9" />
+                </div>
               </div>
-              <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-                Smart Restaurant
+              <h1 className="text-2xl font-extrabold text-[#1F140E] tracking-tight">
+                DineSync Portal
               </h1>
-              <p className="text-gray-600 dark:text-gray-400 mt-2">
+              <p className="text-[#5C493E] mt-1.5 text-sm font-medium">
                 {isLogin
-                  ? "Sign in to your account"
+                  ? "Sign in to manage your restaurant"
                   : "Create your restaurant account"}
               </p>
             </div>
@@ -312,7 +314,7 @@ function LoginForm() {
               <div className="text-right mt-2">
                 <Link
                   href="/forgot-password"
-                  className="text-sm text-slate-600 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300"
+                  className="text-sm font-semibold text-orange-700 hover:text-orange-800 transition-colors"
                 >
                   Forgot Password?
                 </Link>

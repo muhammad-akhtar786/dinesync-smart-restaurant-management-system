@@ -20,7 +20,7 @@ type StatusFilter = 'ALL' | 'ACTIVE' | 'SUSPENDED' | 'DELETED';
 
 export default function KitchenStaffPage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
   const [staff, setStaff] = useState<KitchenStaff[]>([]);
   const [filteredStaff, setFilteredStaff] = useState<KitchenStaff[]>([]);
   const [loading, setLoading] = useState(true);
@@ -30,6 +30,7 @@ export default function KitchenStaffPage() {
   const [selectedStaff, setSelectedStaff] = useState<KitchenStaff | undefined>(undefined);
 
   useEffect(() => {
+    if (authLoading) return;
     if (!user) {
       router.push('/login');
       return;
@@ -40,7 +41,7 @@ export default function KitchenStaffPage() {
       return;
     }
     fetchStaff();
-  }, [user, router]);
+  }, [user, authLoading, router]);
 
   useEffect(() => {
     filterStaff();
