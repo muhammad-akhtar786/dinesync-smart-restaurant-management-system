@@ -93,6 +93,7 @@ export class UsersService {
       .addSelect('role.code', 'role_code')
       .addSelect('role.name', 'role_name')
       .groupBy('user.id')
+      .addGroupBy('role.id')
       .addGroupBy('role.code')
       .addGroupBy('role.name')
       .orderBy('user.full_name', 'ASC')
@@ -144,6 +145,7 @@ export class UsersService {
       .addSelect('role.code', 'role_code')
       .addSelect('role.name', 'role_name')
       .groupBy('user.id')
+      .addGroupBy('role.id')
       .addGroupBy('role.code')
       .addGroupBy('role.name')
       .getRawAndEntities();

@@ -9,13 +9,22 @@ import {
   type CustomerNotificationItem,
 } from "@/lib/api";
 
+function normalizeToken(value?: string | null): string {
+  const trimmed = value?.trim();
+  if (!trimmed || trimmed === "null" || trimmed === "undefined") {
+    return "";
+  }
+  return trimmed;
+}
+
 function NotificationsContent() {
   const searchParams = useSearchParams();
-  const { authToken } = useApp();
+  const { authToken, token: contextToken } = useApp();
   const token =
-    searchParams.get("token") ||
+    normalizeToken(searchParams.get("token")) ||
+    normalizeToken(contextToken) ||
     (typeof window !== "undefined"
-      ? sessionStorage.getItem("tableToken") || ""
+      ? normalizeToken(sessionStorage.getItem("smart_restaurant_qr_token"))
       : "");
 
   const [notifications, setNotifications] = useState<CustomerNotificationItem[]>([]);
@@ -25,16 +34,22 @@ function NotificationsContent() {
 
   const fetchNotifications = useCallback(async () => {
     if (!authToken && !token) {
+      setError(null);
       setLoading(false);
       return;
     }
     try {
       setError(null);
-      const res = await notificationsApi.getAll(authToken || undefined, token || undefined);
+      const res = await notificationsApi.getAll(
+        authToken || undefined,
+        token || undefined,
+      );
       setNotifications(res.data || []);
       setUnreadCount(res.unreadCount || 0);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load notifications");
+      setError(
+        err instanceof Error ? err.message : "Failed to load notifications",
+      );
     } finally {
       setLoading(false);
     }
@@ -67,21 +82,24 @@ function NotificationsContent() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white pb-36">
-      <header className="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-xl border-b border-white/10 px-6 py-5">
+    <div className="min-h-screen bg-[#FFF8F0] text-[#1F140E] pb-40">
+      <header className="sticky top-0 z-30 bg-[#FFF8F0]/90 backdrop-blur-xl border-b border-orange-200/60 px-6 py-5">
         <div className="max-w-md mx-auto flex items-center justify-between">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
-              Updates
-            </p>
-            <h1 className="text-2xl font-black tracking-tight">
-              Notifications {unreadCount > 0 ? `(${unreadCount})` : ""}
+            <h1 className="text-2xl font-extrabold tracking-tight text-[#1F140E]">
+              Notifications{" "}
+              {unreadCount > 0 && (
+                <span className="text-orange-700 tabular-nums">({unreadCount})</span>
+              )}
             </h1>
+            <p className="text-xs font-medium text-[#5C493E] mt-0.5">
+              Order updates and table assistance alerts
+            </p>
           </div>
           {unreadCount > 0 && (
             <button
               onClick={handleMarkAllAsRead}
-              className="text-xs font-bold px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 transition-colors"
+              className="text-xs font-bold px-3.5 py-2 rounded-xl bg-orange-600 text-white hover:bg-orange-700 shadow-sm shadow-orange-600/20 transition-colors"
             >
               Mark all read
             </button>
@@ -91,18 +109,26 @@ function NotificationsContent() {
 
       <main className="max-w-md mx-auto px-6 py-6 space-y-3">
         {loading ? (
-          <div className="text-center py-12 text-slate-400 text-sm">
-            Loading notifications...
+          <div className="space-y-3">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-24 rounded-2xl bg-white border border-orange-200/70 animate-pulse p-4" />
+            ))}
           </div>
         ) : error ? (
-          <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-300 text-sm">
-            {error}
+          <div className="p-5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 space-y-3">
+            <p className="text-sm font-semibold">{error}</p>
+            <button
+              onClick={fetchNotifications}
+              className="text-xs font-bold px-3.5 py-2 rounded-xl bg-rose-600 text-white hover:bg-rose-700 transition-colors"
+            >
+              Retry
+            </button>
           </div>
         ) : notifications.length === 0 ? (
-          <div className="text-center py-16 bg-white/5 border border-white/10 rounded-3xl">
-            <p className="text-base font-semibold text-white">No notifications yet</p>
-            <p className="text-xs text-slate-400 mt-1">
-              Order and waiter assistance updates will appear here.
+          <div className="text-center py-14 px-6 bg-white border border-orange-200/70 rounded-2xl shadow-sm space-y-2">
+            <p className="text-base font-bold text-[#1F140E]">No notifications yet</p>
+            <p className="text-sm text-[#5C493E]">
+              Order status updates and waiter assistance alerts will appear here.
             </p>
           </div>
         ) : (
@@ -112,20 +138,20 @@ function NotificationsContent() {
               onClick={() => !item.isRead && handleMarkAsRead(item.id)}
               className={`w-full text-left p-4 rounded-2xl border transition-all ${
                 item.isRead
-                  ? "bg-white/5 border-white/10 text-slate-300"
-                  : "bg-emerald-500/10 border-emerald-500/30 text-white"
+                  ? "bg-white border-orange-200/60 text-[#5C493E]"
+                  : "bg-orange-50/90 border-orange-300 text-[#1F140E] shadow-sm"
               }`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="text-sm font-bold">{item.title}</h2>
-                  <p className="text-xs text-slate-300 mt-1">{item.message}</p>
+                  <h2 className="text-sm font-bold text-[#1F140E]">{item.title}</h2>
+                  <p className="text-xs text-[#5C493E] mt-1 leading-relaxed">{item.message}</p>
                 </div>
                 {!item.isRead && (
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0 mt-1.5" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-orange-600 shrink-0 mt-1.5" />
                 )}
               </div>
-              <p className="text-[10px] text-slate-500 mt-2">
+              <p className="text-[11px] font-medium text-slate-500 mt-2 tabular-nums">
                 {new Date(item.createdAt).toLocaleString()}
               </p>
             </button>
@@ -142,8 +168,8 @@ export default function NotificationsPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center">
-          Loading...
+        <div className="min-h-screen bg-ivory-100 text-slate-700 flex items-center justify-center text-sm font-medium">
+          Loading notifications...
         </div>
       }
     >

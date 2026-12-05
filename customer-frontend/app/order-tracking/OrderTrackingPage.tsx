@@ -55,7 +55,10 @@ export default function OrderTrackingPage({
 
   // Get unpaid orders for bill/payment
   const unpaidOrders = displayOrders.filter((order) => !order.isPaid);
-  const totalAmount = unpaidOrders.reduce((sum, order) => sum + order.total, 0);
+  const totalAmount = unpaidOrders.reduce(
+    (sum, order) => sum + (Number(order.total) || 0),
+    0,
+  );
 
   // Handle continue to payment for all unpaid orders
   const handleContinuePayment = () => {
@@ -72,24 +75,30 @@ export default function OrderTrackingPage({
       if (!orders || orders.length === 0) return;
       const authToken =
         typeof window !== "undefined"
-          ? localStorage.getItem("customer_access_token") || undefined
+          ? sessionStorage.getItem("smart_restaurant_auth") || undefined
+          : undefined;
+      const validTableToken =
+        currentToken && currentToken !== "null" && currentToken !== "undefined"
+          ? currentToken
           : undefined;
       const updated = await Promise.all(
         orders.map(async (order) => {
           try {
             if (order.orderId) {
-              return await orderApi.getOrderByOrderId(
+              const res = (await orderApi.getOrderByOrderId(
                 order.orderId,
                 authToken,
-                currentToken,
-              );
+                validTableToken,
+              )) as Order | { data?: Order };
+              return (res && "data" in res && res.data ? res.data : res) as Order;
             }
-            if (order.id) {
-              return await orderApi.getOrderById(
+            if (order.id && !String(order.id).startsWith("order-")) {
+              const res = (await orderApi.getOrderById(
                 Number(order.id),
                 authToken,
-                currentToken,
-              );
+                validTableToken,
+              )) as Order | { data?: Order };
+              return (res && "data" in res && res.data ? res.data : res) as Order;
             }
           } catch {
             // Fall back to existing order state if fetch fails
@@ -232,6 +241,55 @@ export default function OrderTrackingPage({
     };
   }, []); // Empty dependency - only run once on mount
 
+  const renderStatusIcon = (status: string, className = "w-7 h-7") => {
+    switch (status) {
+      case "pending_acceptance":
+        return (
+          <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        );
+      case "accepted":
+        return (
+          <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+          </svg>
+        );
+      case "received":
+        return (
+          <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+          </svg>
+        );
+      case "preparing":
+        return (
+          <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" />
+          </svg>
+        );
+      case "ready":
+      case "served":
+      case "completed":
+        return (
+          <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        );
+      case "rejected":
+        return (
+          <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        );
+      default:
+        return (
+          <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        );
+    }
+  };
+
   const getStatusInfo = (status: OrderStatus) => {
     const configs: Record<
       string,
@@ -240,64 +298,55 @@ export default function OrderTrackingPage({
         description: string;
         color: string;
         progress: number;
-        icon: string;
       }
     > = {
       pending_acceptance: {
         label: "Awaiting Waiter",
         description: "Staff will accept your order soon",
         color: "bg-amber-500",
-        progress: 10,
-        icon: "⏳",
+        progress: 12,
       },
       accepted: {
         label: "Order Accepted",
         description: "Kitchen is about to start",
-        color: "bg-blue-500",
-        progress: 25,
-        icon: "✓",
+        color: "bg-orange-500",
+        progress: 28,
       },
       received: {
-        label: "Received",
-        description: "Sent to the kitchen team",
-        color: "bg-blue-600",
-        progress: 40,
-        icon: "📝",
+        label: "Sent to Kitchen",
+        description: "In queue with our culinary team",
+        color: "bg-orange-600",
+        progress: 45,
       },
       preparing: {
-        label: "Cooking",
-        description: "Chef is working on your flavors",
-        color: "bg-orange-500",
-        progress: 65,
-        icon: "👨‍🍳",
+        label: "Cooking Now",
+        description: "Chef is crafting your flavors",
+        color: "bg-[#C2410C]",
+        progress: 70,
       },
       ready: {
         label: "Ready to Serve",
-        description: "Fresh and coming to your table",
-        color: "bg-emerald-500",
-        progress: 90,
-        icon: "✨",
+        description: "Fresh and headed to your table",
+        color: "bg-emerald-600",
+        progress: 92,
       },
       served: {
         label: "Served",
         description: "Enjoy your meal!",
-        color: "bg-slate-900",
+        color: "bg-emerald-700",
         progress: 100,
-        icon: "🎉",
       },
       completed: {
-        label: "Served",
-        description: "Enjoy your meal!",
-        color: "bg-slate-900",
+        label: "Completed",
+        description: "Thank you for dining with us!",
+        color: "bg-emerald-700",
         progress: 100,
-        icon: "🎉",
       },
       rejected: {
         label: "Cancelled",
         description: "Something went wrong. Please ask staff.",
-        color: "bg-red-500",
+        color: "bg-rose-600",
         progress: 0,
-        icon: "✕",
       },
     };
 
@@ -305,7 +354,7 @@ export default function OrderTrackingPage({
   };
 
   return (
-    <div className="min-h-screen bg-ivory-100 pb-[240px]">
+    <div className="min-h-screen bg-[#FFF9F2] pb-[240px]">
       {/* Notifications Toast */}
       <div className="fixed top-24 left-0 right-0 z-[100] pointer-events-none px-6 space-y-3">
         {notifications.map((n) => (
@@ -313,14 +362,26 @@ export default function OrderTrackingPage({
             key={n.id}
             className={`w-full max-w-sm mx-auto p-4 rounded-2xl shadow-2xl border backdrop-blur-xl animate-slide-in-up pointer-events-auto flex items-center gap-4 ${
               n.type === "error"
-                ? "bg-red-500/90 border-red-400 text-white"
+                ? "bg-rose-600/95 border-rose-400 text-white"
                 : n.type === "success"
-                  ? "bg-emerald-500/90 border-emerald-400 text-white"
-                  : "bg-white/90 border-slate-200 text-slate-900"
+                  ? "bg-emerald-600/95 border-emerald-400 text-white"
+                  : "bg-white/95 border-amber-200 text-[#1F140E]"
             }`}
           >
-            <div className="text-xl">
-              {n.type === "error" ? "❌" : n.type === "success" ? "✅" : "ℹ️"}
+            <div className="w-8 h-8 rounded-xl bg-black/10 flex items-center justify-center shrink-0">
+              {n.type === "error" ? (
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              ) : n.type === "success" ? (
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                </svg>
+              ) : (
+                <svg className="w-4 h-4 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              )}
             </div>
             <p className="text-sm font-bold flex-1">{n.message}</p>
             <button
@@ -350,12 +411,12 @@ export default function OrderTrackingPage({
       </div>
 
       {/* Dynamic Header */}
-      <div className="sticky top-0 z-30 bg-ivory-100/80 backdrop-blur-xl border-b border-slate-200/50">
+      <div className="sticky top-0 z-30 bg-[#FFF9F2]/90 backdrop-blur-xl border-b border-orange-200/60">
         <div className="px-6 py-5 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <h1 className="text-h2">Timeline</h1>
+            <h1 className="text-h2 text-[#1F140E]">Live Orders</h1>
             {wsConnected && (
-              <div className="flex items-center gap-1.5 px-2 py-1 bg-emerald-50 text-emerald-600 rounded-full border border-emerald-100">
+              <div className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-full border border-emerald-200">
                 <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 <span className="text-[10px] font-black uppercase tracking-widest">
                   Live Updates
@@ -366,10 +427,11 @@ export default function OrderTrackingPage({
 
           <Link
             href={`/menu?token=${currentToken}`}
-            className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center shadow-sm hover:border-slate-900 transition-all active:scale-95"
+            aria-label="Add more items"
+            className="w-10 h-10 rounded-full bg-orange-600 text-white flex items-center justify-center shadow-md shadow-orange-600/20 hover:bg-orange-700 transition-all active:scale-95"
           >
             <svg
-              className="w-5 h-5 text-slate-400"
+              className="w-5 h-5"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -396,18 +458,18 @@ export default function OrderTrackingPage({
                 {/* Order Meta */}
                 <div className="flex items-end justify-between px-1">
                   <div>
-                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
+                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#7A6355]">
                       Order Ref
                     </span>
-                    <h3 className="text-xl font-black text-slate-900">
+                    <h3 className="text-xl font-black text-[#1F140E]">
                       #{String(displayOrder.id).slice(-6).toUpperCase()}
                     </h3>
                   </div>
                   <div className="text-right">
-                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
+                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#7A6355]">
                       Station
                     </span>
-                    <p className="font-bold text-slate-900">
+                    <p className="font-bold text-orange-700">
                       Table {displayOrder.tableNumber}
                     </p>
                   </div>
@@ -415,30 +477,32 @@ export default function OrderTrackingPage({
 
                 {/* Status Bento Card */}
                 <div className="bento-card bg-white p-8 space-y-8 relative overflow-hidden">
-                  {/* Background Icon Watermark */}
-                  <div className="absolute -right-4 -top-4 text-8xl opacity-[0.03] select-none pointer-events-none">
-                    {statusInfo.icon}
+                  {/* Subtle Status Watermark */}
+                  <div className="absolute -right-4 -top-4 text-orange-500 opacity-[0.06] select-none pointer-events-none">
+                    {renderStatusIcon(displayOrder.status, "w-28 h-28")}
                   </div>
 
                   <div className="flex items-center gap-6">
                     <div
-                      className={`w-16 h-16 rounded-[24px] ${statusInfo.color} text-white flex items-center justify-center text-2xl shadow-lg border border-white/20`}
+                      className={`w-16 h-16 rounded-[24px] ${statusInfo.color} text-white flex items-center justify-center shadow-lg border border-white/20 shrink-0`}
                     >
-                      {statusInfo.icon}
+                      {renderStatusIcon(displayOrder.status, "w-7 h-7")}
                     </div>
                     <div className="space-y-1">
-                      <h4 className="text-xl font-black text-slate-900 leading-none">
+                      <h4 className="text-xl font-black text-[#1F140E] leading-none">
                         {statusInfo.label}
                       </h4>
-                      <p className="text-sm text-slate-500 font-medium">
+                      <p className="text-sm text-[#5C493E] font-medium">
                         {statusInfo.description}
                       </p>
                       {displayOrder.status === "rejected" &&
                         displayOrder.rejectionReason && (
-                          <div className="mt-3 p-3 bg-red-50 text-red-700 text-xs font-bold rounded-xl border border-red-100 flex items-center gap-3 animate-pulse">
-                            <span className="text-base">⚠️</span>
+                          <div className="mt-3 p-3 bg-rose-50 text-rose-800 text-xs font-bold rounded-xl border border-rose-200 flex items-center gap-3">
+                            <svg className="w-5 h-5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 9v2m0 4h.01M10.29 3.86l-8.48 14.7A1.5 1.5 0 003.11 20.8h17.78a1.5 1.5 0 001.3-2.24l-8.48-14.7a1.5 1.5 0 00-2.42 0z" />
+                            </svg>
                             <div>
-                              <p className="uppercase tracking-widest text-[9px] opacity-70 mb-0.5">
+                              <p className="uppercase tracking-widest text-[9px] text-rose-600 mb-0.5">
                                 Rejection Reason
                               </p>
                               <p className="text-sm">
@@ -452,7 +516,7 @@ export default function OrderTrackingPage({
 
                   {/* Progress Visual */}
                   <div className="space-y-3">
-                    <div className="h-3 w-full bg-slate-100 rounded-full overflow-hidden border border-slate-200/50 shadow-inner">
+                    <div className="h-3 w-full bg-orange-50 rounded-full overflow-hidden border border-orange-100 shadow-inner">
                       <div
                         className={`h-full ${statusInfo.color} rounded-full transition-all duration-1000 ease-in-out relative`}
                         style={{ width: `${statusInfo.progress}%` }}
@@ -460,7 +524,7 @@ export default function OrderTrackingPage({
                         <div className="absolute inset-0 bg-white/20 animate-pulse" />
                       </div>
                     </div>
-                    <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-widest text-slate-400">
+                    <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-widest text-[#7A6355]">
                       <span>Sent</span>
                       <span>Ready</span>
                     </div>
@@ -469,25 +533,25 @@ export default function OrderTrackingPage({
 
                 {/* Items Breakdown */}
                 <div className="space-y-4">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 px-1">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-[#7A6355] px-1">
                     Items in this Batch
                   </span>
                   <div className="grid grid-cols-1 gap-3">
                     {displayOrder.items.map((item) => (
                       <div
                         key={item.id}
-                        className="bento-card bg-white/50 border-dashed p-4 flex justify-between items-center group"
+                        className="bento-card bg-white p-4 flex justify-between items-center group"
                       >
                         <div className="flex items-center gap-4">
-                          <div className="w-10 h-10 rounded-xl bg-white border border-slate-100 flex items-center justify-center text-sm font-black text-slate-900 group-hover:scale-110 transition-transform">
+                          <div className="w-10 h-10 rounded-xl bg-orange-50 border border-orange-200 flex items-center justify-center text-sm font-black text-orange-700 tabular-nums group-hover:scale-105 transition-transform">
                             {item.quantity}
                           </div>
                           <div>
-                            <p className="text-sm font-bold text-slate-900">
+                            <p className="text-sm font-bold text-[#1F140E]">
                               {item.menuItemName}
                             </p>
-                            {item.modifiers.length > 0 && (
-                              <p className="text-[10px] text-slate-400 font-medium">
+                            {item.modifiers && item.modifiers.length > 0 && (
+                              <p className="text-xs text-[#7A6355] font-medium">
                                 {item.modifiers
                                   .map((m) => m.optionName)
                                   .join(", ")}
@@ -495,8 +559,8 @@ export default function OrderTrackingPage({
                             )}
                           </div>
                         </div>
-                        <span className="text-sm font-bold text-slate-400">
-                          ${item.totalPrice?.toFixed(2) || "0.00"}
+                        <span className="text-sm font-black text-[#1F140E] tabular-nums">
+                          ${(Number(item.totalPrice) || 0).toFixed(2)}
                         </span>
                       </div>
                     ))}
@@ -505,7 +569,7 @@ export default function OrderTrackingPage({
 
                 {/* Payment Milestone */}
                 {displayOrder.isPaid && (
-                  <div className="bento-card bg-emerald-500 p-6 text-white flex items-center gap-4 shadow-emerald-200">
+                  <div className="bento-card bg-emerald-600 p-6 text-white flex items-center gap-4 shadow-lg shadow-emerald-600/20 border-emerald-500">
                     <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
                       <svg
                         className="w-5 h-5"
@@ -522,7 +586,7 @@ export default function OrderTrackingPage({
                       </svg>
                     </div>
                     <div>
-                      <h5 className="text-[10px] font-black uppercase tracking-widest text-white/80">
+                      <h5 className="text-[10px] font-black uppercase tracking-widest text-emerald-100">
                         Milestone
                       </h5>
                       <p className="text-sm font-bold">Transaction Secured</p>
@@ -536,19 +600,19 @@ export default function OrderTrackingPage({
 
         {/* Global Summary & Checkout Prompt */}
         <section className="space-y-6 pb-12">
-          <div className="bento-card bg-slate-900 p-8 text-white space-y-6 relative overflow-hidden">
-            <div className="absolute right-0 top-0 w-32 h-32 bg-white/5 rounded-full -mr-16 -mt-16 blur-3xl" />
-
+          <div className="bento-card bg-[#23140D] border-[#3B2318] p-8 text-white space-y-6 relative overflow-hidden">
             <div className="flex justify-between items-start">
               <div>
-                <h5 className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-400 mb-1">
+                <h5 className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-400 mb-1">
                   Account Summary
                 </h5>
-                <p className="text-2xl font-black">${totalAmount.toFixed(2)}</p>
+                <p className="text-3xl font-black tabular-nums">
+                  ${(Number(totalAmount) || 0).toFixed(2)}
+                </p>
               </div>
-              <div className="w-12 h-12 rounded-[18px] bg-white/10 flex items-center justify-center border border-white/10">
+              <div className="w-12 h-12 rounded-[18px] bg-orange-500/20 flex items-center justify-center border border-orange-400/30">
                 <svg
-                  className="w-6 h-6 text-emerald-400"
+                  className="w-6 h-6 text-amber-400"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -566,7 +630,7 @@ export default function OrderTrackingPage({
             {allOrdersReady && unpaidOrders.length > 0 ? (
               <button
                 onClick={handleContinuePayment}
-                className="w-full h-16 bg-emerald-500 text-white rounded-2xl font-black uppercase tracking-widest text-xs shadow-lg shadow-emerald-500/20 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-3"
+                className="w-full h-16 bg-orange-600 hover:bg-orange-500 text-white rounded-2xl font-black uppercase tracking-widest text-xs shadow-lg shadow-orange-600/30 hover:scale-[1.01] active:scale-95 transition-all flex items-center justify-center gap-3"
               >
                 Settle Bill Now
                 <svg
@@ -584,9 +648,9 @@ export default function OrderTrackingPage({
                 </svg>
               </button>
             ) : (
-              <div className="flex items-center gap-3 p-4 bg-white/5 rounded-2xl border border-white/10">
-                <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+              <div className="flex items-center gap-3 p-4 bg-white/10 rounded-2xl border border-white/15">
+                <div className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+                <p className="text-xs font-bold text-amber-100 tracking-wide">
                   Pay after meal service enabled
                 </p>
               </div>

@@ -152,8 +152,8 @@ export default function CustomersPage() {
                       <div className="text-xs text-slate-500">{c.email}</div>
                     </td>
                     <td className="px-5 py-4">{c.ordersCount}</td>
-                    <td className="px-5 py-4 font-semibold">
-                      ${c.totalSpent.toFixed(2)}
+                    <td className="px-5 py-4 font-semibold tabular-nums">
+                      ${(Number(c.totalSpent) || 0).toFixed(2)}
                     </td>
                     <td className="px-5 py-4">
                       <span
@@ -227,8 +227,8 @@ export default function CustomersPage() {
                 </div>
                 <div>
                   <p className="text-xs text-slate-500">Spent</p>
-                  <p className="font-bold text-slate-900">
-                    ${selectedCustomer.totalSpent.toFixed(2)}
+                  <p className="font-bold text-slate-900 tabular-nums">
+                    ${(Number(selectedCustomer.totalSpent) || 0).toFixed(2)}
                   </p>
                 </div>
                 <div>
@@ -257,8 +257,8 @@ export default function CustomersPage() {
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="font-bold text-slate-900">
-                          ${order.total.toFixed(2)}
+                        <p className="font-bold text-slate-900 tabular-nums">
+                          ${(Number(order.total) || 0).toFixed(2)}
                         </p>
                         <p className="text-slate-400">
                           {order.isPaid ? "Paid" : "Unpaid"}

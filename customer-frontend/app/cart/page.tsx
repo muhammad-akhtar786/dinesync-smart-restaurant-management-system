@@ -25,7 +25,12 @@ function CartContent() {
   const [showOrderModal, setShowOrderModal] = useState(false);
   const [mounted, setMounted] = useState(false);
 
-  const currentToken = searchParams.get("token") || token;
+  const rawParamToken = searchParams.get("token");
+  const normalizedParamToken =
+    rawParamToken && rawParamToken !== "null" && rawParamToken !== "undefined"
+      ? rawParamToken
+      : null;
+  const currentToken = normalizedParamToken || token;
   const orderId = searchParams.get("orderId");
 
   // Load active order from sessionStorage on mount
@@ -106,10 +111,11 @@ function CartContent() {
   }, [activeOrder, authToken]);
 
   const handleOpenOrderModal = () => {
-    if (!tableId || items.length === 0) {
+    if ((!tableId && !currentToken) || items.length === 0) {
       setError("Please add items before placing an order");
       return;
     }
+    setError("");
     setShowOrderModal(true);
   };
 
@@ -117,117 +123,106 @@ function CartContent() {
     guestName: string,
     specialInstructions: string,
   ) => {
-    if (!tableId || items.length === 0) return;
+    if ((!tableId && !currentToken) || items.length === 0) return;
 
     setPlacingOrder(true);
     setError("");
 
     try {
-      // Always create a new order - don't add to existing orders
-      // This ensures each order is independent and tracked separately
+      const generatedOrderId = `order-${Date.now()}`;
+      const subtotal = Number(getTotalPrice().toFixed(2));
+      const tax = Number((subtotal * 0.1).toFixed(2));
+      const total = Number((subtotal + tax).toFixed(2));
 
-      // Create new order
-      const simulatedOrder: Order = {
-        id: `order-${Date.now()}`,
-        tableId,
-        tableNumber: tableNumber || "Unknown",
-        status: "pending_acceptance",
-        items: items.map((item) => {
-          // Ensure price values are valid (not 0 or undefined)
-          const price = item.menuItem.price || 0;
-          const adjustedTotalPrice =
-            price > 0 ? item.totalPrice : item.totalPrice;
+      const orderItemsPayload = items.map((item) => {
+        const unitPrice = Number(item.menuItem.price) || 0;
+        const totalPrice = Number(item.totalPrice) || unitPrice * item.quantity;
 
-          return {
-            id: item.id,
-            menuItemId: item.menuItem.id,
-            menuItemName: item.menuItem.name,
-            quantity: item.quantity,
-            unitPrice: price,
-            totalPrice: adjustedTotalPrice,
-            modifiers: item.modifiers.map((mod) => ({
-              id: mod.optionId,
-              modifierOptionId: mod.optionId,
-              modifierOptionName: mod.optionName,
-              price: mod.priceAdjustment,
-            })) as any, // Backend expects this format for modifier storage
-            specialInstructions: item.specialInstructions,
-          };
-        }) as any,
-        subtotal: getTotalPrice(),
-        tax: getTotalPrice() * 0.1,
-        total: getTotalPrice() * 1.1,
-        guestName,
-        specialRequests: specialInstructions,
-        isPaid: false,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-
-      // Save order to session storage
-      sessionStorage.setItem(
-        `order-${simulatedOrder.id}`,
-        JSON.stringify(simulatedOrder),
-      );
-
-      console.log(`Creating new order ${simulatedOrder.id}:`, {
-        items: simulatedOrder.items.length,
-        total: simulatedOrder.total,
+        return {
+          id: item.id,
+          menuItemId: item.menuItem.id,
+          menuItemName: item.menuItem.name,
+          quantity: item.quantity,
+          unitPrice,
+          totalPrice,
+          modifiers: item.modifiers.map((mod) => ({
+            id: mod.optionId,
+            modifierOptionId: mod.optionId,
+            modifierOptionName: mod.optionName,
+            price: Number(mod.priceAdjustment) || 0,
+          })),
+          ...(item.specialInstructions
+            ? { specialInstructions: item.specialInstructions }
+            : {}),
+        };
       });
 
-      // Try to save to database
-      try {
-        // Build payload - only include table_id and customer_id if they're valid UUIDs
-        const payload: any = {
-          orderId: simulatedOrder.id,
-          tableNumber: simulatedOrder.tableNumber,
-          guestName: simulatedOrder.guestName,
-          items: simulatedOrder.items,
-          specialRequests: simulatedOrder.specialRequests,
-          subtotal: simulatedOrder.subtotal,
-          tax: simulatedOrder.tax,
-          total: simulatedOrder.total,
-          // Note: Do NOT send status - backend will set it to PENDING_ACCEPTANCE
-          isPaid: false,
-        };
+      const payload: Record<string, unknown> = {
+        orderId: generatedOrderId,
+        tableNumber: tableNumber || "T1",
+        guestName:
+          guestName.trim() ||
+          (customer
+            ? `${customer.firstName || ""} ${customer.lastName || ""}`.trim()
+            : "") ||
+          "Guest",
+        items: orderItemsPayload,
+        specialRequests: specialInstructions || "",
+        subtotal,
+        tax,
+        total,
+        isPaid: false,
+      };
 
-        // Only add table_id if it exists (it's already a UUID string from context)
-        if (tableId) {
-          payload.table_id = tableId;
-        }
-
-        // Add customer_id if user is authenticated and has a customer ID (UUID string)
-        if (customer && customer.id) {
-          payload.customer_id = customer.id;
-        }
-
-        console.log("📤 Sending order payload:", payload);
-
-        await orderApi.createOrder(
-          payload,
-          authToken || undefined,
-          currentToken || undefined,
-        );
-        console.log(`Order ${simulatedOrder.id} saved to database`);
-      } catch (dbErr) {
-        console.error("Failed to save order to database - DETAILED ERROR:", {
-          error: dbErr,
-          errorMessage: dbErr instanceof Error ? dbErr.message : String(dbErr),
-          orderId: simulatedOrder.id,
-          table_id: tableId,
-        });
+      if (tableId) {
+        payload.table_id = tableId;
       }
 
-      setActiveOrder(simulatedOrder);
+      if (customer?.id && authToken) {
+        payload.customer_id = customer.id;
+      }
+
+      const response = await orderApi.createOrder(
+        payload,
+        authToken || undefined,
+        currentToken || undefined,
+      );
+
+      const persistedOrder: Order = {
+        ...(response?.data || {}),
+        id: String(response?.data?.id ?? generatedOrderId),
+        orderId: response?.data?.orderId || generatedOrderId,
+        tableId: tableId || "",
+        tableNumber: response?.data?.tableNumber || tableNumber || "T1",
+        status: response?.data?.status || "pending_acceptance",
+        items: (response?.data?.items || orderItemsPayload) as any,
+        subtotal: Number(response?.data?.subtotal ?? subtotal),
+        tax: Number(response?.data?.tax ?? tax),
+        total: Number(response?.data?.total ?? total),
+        guestName: response?.data?.guestName || String(payload.guestName),
+        specialRequests:
+          response?.data?.specialRequests ?? specialInstructions,
+        isPaid: Boolean(response?.data?.isPaid ?? false),
+        createdAt: response?.data?.createdAt || new Date().toISOString(),
+        updatedAt: response?.data?.updatedAt || new Date().toISOString(),
+      };
+
+      const storageKey = `order-${persistedOrder.orderId || persistedOrder.id}`;
+      sessionStorage.setItem(storageKey, JSON.stringify(persistedOrder));
+
+      setActiveOrder(persistedOrder);
       clearCart();
       setShowOrderModal(false);
 
-      // Redirect to order tracking page
-      router.push(
-        `/order-tracking?token=${currentToken}&orderId=${simulatedOrder.id}`,
-      );
+      const nextUrl = currentToken
+        ? `/order-tracking?token=${encodeURIComponent(currentToken)}&orderId=${encodeURIComponent(persistedOrder.orderId || persistedOrder.id)}`
+        : `/order-tracking?orderId=${encodeURIComponent(persistedOrder.orderId || persistedOrder.id)}`;
+      router.push(nextUrl);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to place order");
+      const message =
+        err instanceof Error ? err.message : "Failed to save order to database";
+      setError(message);
+      setShowOrderModal(false);
     } finally {
       setPlacingOrder(false);
     }
@@ -235,8 +230,8 @@ function CartContent() {
 
   if (!mounted) {
     return (
-      <div className="min-h-screen bg-ivory-50 flex items-center justify-center">
-        <div className="w-12 h-12 border-4 border-slate-100 border-t-slate-800 rounded-full animate-spin" />
+      <div className="min-h-screen bg-[#FFF8F0] flex items-center justify-center">
+        <div className="w-12 h-12 border-4 border-orange-100 border-t-orange-600 rounded-full animate-spin" />
       </div>
     );
   }
@@ -246,15 +241,17 @@ function CartContent() {
   // Empty cart view
   if (items.length === 0) {
     return (
-      <div className="min-h-screen bg-ivory-100 flex flex-col items-center justify-center p-6 text-center">
+      <div className="min-h-screen bg-[#FFF8F0] flex flex-col items-center justify-center p-6 text-center pb-36">
         <div className="w-full max-w-sm space-y-8 animate-fade-in">
-          <div className="w-32 h-32 bg-white rounded-[48px] flex items-center justify-center mx-auto shadow-sm border border-slate-100">
-            <div className="text-5xl">🥡</div>
+          <div className="w-28 h-28 bg-orange-50 rounded-[36px] flex items-center justify-center mx-auto shadow-sm border border-orange-200 text-orange-600">
+            <svg className="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+            </svg>
           </div>
 
-          <div className="space-y-4">
-            <h1 className="text-h1">Hungry?</h1>
-            <p className="text-body text-slate-500">
+          <div className="space-y-3">
+            <h1 className="text-h1 text-[#1F140E]">Hungry?</h1>
+            <p className="text-body text-[#5C493E]">
               Your cart is waiting to be filled with <br />
               something delicious.
             </p>
@@ -262,13 +259,13 @@ function CartContent() {
 
           <Link
             href={`/menu?token=${currentToken}`}
-            className="btn-primary block w-full shadow-slate-200"
+            className="btn-primary block w-full"
           >
             Explore Menu
           </Link>
 
-          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-300">
-            Smart Restaurant Experience
+          <p className="text-xs font-bold text-[#7A6355]">
+            DineSync Smart Dining
           </p>
         </div>
         <BottomNav token={currentToken || ""} />
@@ -278,17 +275,17 @@ function CartContent() {
 
   // Cart with items view
   return (
-    <div className="min-h-screen bg-ivory-100 pb-[240px]">
+    <div className="min-h-screen bg-[#FFF8F0] pb-[240px]">
       {/* Dynamic Header */}
-      <div className="sticky top-0 z-30 bg-ivory-100/80 backdrop-blur-xl border-b border-slate-200/50">
+      <div className="sticky top-0 z-30 bg-[#FFF8F0]/90 backdrop-blur-xl border-b border-orange-200/60">
         <div className="px-6 py-5 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <button
               onClick={() => router.back()}
-              className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center shadow-sm hover:border-slate-900 transition-all active:scale-95"
+              className="w-10 h-10 rounded-full bg-white border border-orange-200 flex items-center justify-center shadow-sm hover:border-orange-600 transition-all active:scale-95"
             >
               <svg
-                className="w-5 h-5"
+                className="w-5 h-5 text-[#1F140E]"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -301,13 +298,13 @@ function CartContent() {
                 />
               </svg>
             </button>
-            <h1 className="text-h2">My Selection</h1>
+            <h1 className="text-h2 text-[#1F140E]">My Selection</h1>
           </div>
 
           {tableNumber && (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 text-white rounded-full shadow-lg shadow-slate-900/10">
-              <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="text-[10px] font-black uppercase tracking-widest leading-none">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-orange-600 text-white rounded-full shadow-md shadow-orange-600/20">
+              <div className="w-2 h-2 rounded-full bg-amber-300 animate-pulse" />
+              <span className="text-[11px] font-black uppercase tracking-wider leading-none">
                 Table {tableNumber}
               </span>
             </div>
@@ -318,9 +315,9 @@ function CartContent() {
       <main className="px-6 pt-8 space-y-6">
         {/* Error Feedback */}
         {error && (
-          <div className="p-4 bg-red-50 border border-red-100 rounded-2xl text-red-700 text-[10px] font-bold uppercase tracking-wider flex items-center gap-3 animate-fade-in">
+          <div role="alert" className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-rose-800 text-xs font-semibold flex items-center gap-3 animate-fade-in">
             <svg
-              className="w-4 h-4 flex-shrink-0"
+              className="w-4 h-4 flex-shrink-0 text-rose-600"
               fill="currentColor"
               viewBox="0 0 20 20"
             >
@@ -330,19 +327,19 @@ function CartContent() {
                 clipRule="evenodd"
               />
             </svg>
-            {error}
+            <span>{error}</span>
           </div>
         )}
 
-        {/* Categories Breakdown (Grouped items if needed, but for now simple list) */}
+        {/* Categories Breakdown */}
         <div className="space-y-4">
           <div className="flex items-end justify-between px-1">
-            <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#7A6355]">
               Order Items
             </span>
             <button
               onClick={clearCart}
-              className="text-[10px] font-bold uppercase tracking-widest text-red-500 hover:text-red-600 transition-colors"
+              className="text-xs font-bold uppercase tracking-wider text-rose-700 hover:text-rose-800 transition-colors"
             >
               Clear All
             </button>
@@ -352,36 +349,39 @@ function CartContent() {
             {items.map((item) => (
               <div
                 key={item.id}
-                className="bento-card p-4 group transition-all"
+                className="bento-card p-4 group transition-shadow"
               >
                 <div className="flex gap-4">
                   {/* Item Image */}
-                  <div className="w-24 h-24 rounded-[20px] overflow-hidden bg-slate-50 border border-slate-100 relative shadow-inner flex-shrink-0">
+                  <div className="w-24 h-24 rounded-xl overflow-hidden bg-slate-100 outline-1 -outline-offset-1 outline-black/10 relative flex-shrink-0">
                     {item.menuItem.primaryPhotoUrl ? (
                       <Image
                         src={menuApi.getPhotoUrl(item.menuItem.primaryPhotoUrl)}
                         alt={item.menuItem.name}
                         fill
-                        className="object-cover transition-transform duration-500 group-hover:scale-110"
+                        className="object-cover transition-transform duration-300 group-hover:scale-105"
                         unoptimized
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center text-3xl">
-                        🍽️
+                      <div className="w-full h-full flex items-center justify-center text-slate-400">
+                        <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
                       </div>
                     )}
                   </div>
 
                   {/* Item Details */}
-                  <div className="flex-1 min-w-0 flex flex-col justify-between py-1">
+                  <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
                     <div>
-                      <div className="flex justify-between items-start">
-                        <h3 className="text-sm font-bold text-slate-900 line-clamp-1 group-hover:text-slate-600 transition-colors">
+                      <div className="flex justify-between items-start gap-2">
+                        <h3 className="text-sm font-bold text-slate-900 line-clamp-1">
                           {item.menuItem.name}
                         </h3>
                         <button
                           onClick={() => removeItem(item.id)}
-                          className="w-6 h-6 rounded-full flex items-center justify-center text-slate-300 hover:text-red-500 hover:bg-red-50 transition-all"
+                          aria-label={`Remove ${item.menuItem.name}`}
+                          className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:text-red-700 hover:bg-red-50 transition-colors shrink-0"
                         >
                           <svg
                             className="w-4 h-4"
@@ -405,7 +405,7 @@ function CartContent() {
                           {item.modifiers.map((modifier) => (
                             <span
                               key={`${item.id}-${modifier.optionId}`}
-                              className="px-2 py-0.5 bg-slate-100 text-[10px] font-bold text-slate-500 rounded-full border border-slate-200"
+                              className="px-2.5 py-0.5 bg-orange-50 text-[10px] font-bold text-orange-800 rounded-full border border-orange-200"
                             >
                               {modifier.optionName}
                             </span>
@@ -417,7 +417,7 @@ function CartContent() {
                       {item.specialInstructions && (
                         <div className="mt-2 flex items-start gap-1.5">
                           <svg
-                            className="w-3 h-3 text-slate-400 mt-0.5"
+                            className="w-3.5 h-3.5 text-orange-600 mt-0.5"
                             fill="none"
                             stroke="currentColor"
                             viewBox="0 0 24 24"
@@ -429,7 +429,7 @@ function CartContent() {
                               d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
                             />
                           </svg>
-                          <p className="text-[10px] text-slate-400 italic font-medium truncate">
+                          <p className="text-xs text-[#7A6355] italic font-medium truncate">
                             {item.specialInstructions}
                           </p>
                         </div>
@@ -437,20 +437,21 @@ function CartContent() {
                     </div>
 
                     <div className="flex items-center justify-between mt-3">
-                      <span className="text-sm font-black text-slate-900">
-                        ${item.totalPrice.toFixed(2)}
+                      <span className="text-sm font-extrabold text-orange-700 tabular-nums">
+                        ${(Number(item.totalPrice) || 0).toFixed(2)}
                       </span>
 
                       {/* Compact Quantity Controls */}
-                      <div className="flex items-center bg-slate-50 rounded-full p-1 border border-slate-100">
+                      <div className="flex items-center bg-orange-50 rounded-full p-1 border border-orange-200">
                         <button
+                          aria-label={`Decrease quantity of ${item.menuItem.name}`}
                           onClick={() =>
                             updateItemQuantity(
                               item.id,
                               Math.max(1, item.quantity - 1),
                             )
                           }
-                          className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-white transition-all shadow-sm active:scale-90"
+                          className="w-7 h-7 rounded-full flex items-center justify-center text-orange-700 hover:bg-white transition-colors"
                         >
                           <svg
                             className="w-3 h-3"
@@ -466,14 +467,15 @@ function CartContent() {
                             />
                           </svg>
                         </button>
-                        <span className="w-8 text-center text-xs font-black text-slate-900">
+                        <span className="w-8 text-center text-xs font-extrabold text-[#1F140E] tabular-nums">
                           {item.quantity}
                         </span>
                         <button
+                          aria-label={`Increase quantity of ${item.menuItem.name}`}
                           onClick={() =>
                             updateItemQuantity(item.id, item.quantity + 1)
                           }
-                          className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 hover:bg-white transition-all shadow-sm active:scale-90"
+                          className="w-7 h-7 rounded-full flex items-center justify-center text-orange-700 hover:bg-white transition-colors"
                         >
                           <svg
                             className="w-3 h-3"
@@ -509,7 +511,7 @@ function CartContent() {
           amount: getTotalPrice() * 1.1,
           tax: getTotalPrice() * 0.1,
           onClick: handleOpenOrderModal,
-          disabled: placingOrder || !tableId || items.length === 0,
+          disabled: placingOrder || (!tableId && !currentToken) || items.length === 0,
           isLoading: placingOrder,
         }}
       />
@@ -519,6 +521,11 @@ function CartContent() {
         isOpen={showOrderModal}
         items={items}
         tableNumber={tableNumber || undefined}
+        defaultGuestName={
+          customer
+            ? `${customer.firstName || ""} ${customer.lastName || ""}`.trim()
+            : ""
+        }
         onClose={() => setShowOrderModal(false)}
         onConfirm={handleConfirmOrder}
         isLoading={placingOrder}

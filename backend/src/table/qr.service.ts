@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { networkInterfaces } from 'os';
 import QRCode from 'qrcode';
 import jwt from 'jsonwebtoken';
 import PDFDocument from 'pdfkit';
@@ -9,6 +10,19 @@ type TableTokenPayload = jwt.JwtPayload & {
   restaurantId: string;
   timestamp: string;
 };
+
+function getLanIpv4Address(): string | null {
+  const interfaces = networkInterfaces();
+  for (const entries of Object.values(interfaces)) {
+    if (!entries) continue;
+    for (const entry of entries) {
+      if (entry.family === 'IPv4' && !entry.internal) {
+        return entry.address;
+      }
+    }
+  }
+  return null;
+}
 
 @Injectable()
 export class QrService {
@@ -25,10 +39,18 @@ export class QrService {
     this.jwtSecret = jwtSecret;
     this.tokenExpiresIn =
       this.configService.get<string>('QR_TOKEN_EXPIRES_IN') || '30d';
-    this.baseUrl =
+    const configuredUrl =
       this.configService.get<string>('CUSTOMER_FRONTEND_URL') ||
-      this.configService.get<string>('BASE_URL') ||
-      'http://localhost:4000';
+      this.configService.get<string>('BASE_URL');
+    const lanIp = getLanIpv4Address();
+    const isLocalUrl =
+      !configuredUrl ||
+      configuredUrl.includes('localhost') ||
+      configuredUrl.includes('127.0.0.1');
+    this.baseUrl =
+      isLocalUrl && lanIp
+        ? `http://${lanIp}:4000`
+        : configuredUrl || 'http://localhost:4000';
   }
 
   /**

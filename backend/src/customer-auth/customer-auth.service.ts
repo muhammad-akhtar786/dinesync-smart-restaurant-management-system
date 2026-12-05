@@ -114,7 +114,7 @@ export class CustomerAuthService {
       email: customer.email,
       role: customer.role,
     });
-    const refreshToken = crypto.randomBytes(48).toString('hex');
+    const refreshToken = randomBytes(48).toString('hex');
     customer.refreshTokenHash = await bcrypt.hash(refreshToken, 10);
     await this.customerRepo.save(customer);
 

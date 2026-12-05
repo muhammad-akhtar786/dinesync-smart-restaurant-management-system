@@ -55,6 +55,8 @@ export class AdminAuthController {
     const host = req.get('host') || '';
     const isLocalhost =
       host.includes('localhost') || host.includes('127.0.0.1');
+    const isHttps =
+      req.secure || req.get('x-forwarded-proto') === 'https';
 
     const options: CookieOptions = {
       httpOnly: true,
@@ -69,7 +71,7 @@ export class AdminAuthController {
       options.expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     }
 
-    if (isLocalhost && !isProd) {
+    if (!isProd && (isLocalhost || !isHttps)) {
       options.secure = false;
       options.sameSite = 'lax';
       delete options.partitioned;

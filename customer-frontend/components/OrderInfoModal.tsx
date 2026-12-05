@@ -7,6 +7,7 @@ interface OrderInfoModalProps {
   isOpen: boolean;
   items: CartItem[];
   tableNumber?: string;
+  defaultGuestName?: string;
   onClose: () => void;
   onConfirm: (guestName: string, specialInstructions: string) => void;
   isLoading?: boolean;
@@ -16,11 +17,12 @@ export default function OrderInfoModal({
   isOpen,
   items,
   tableNumber,
+  defaultGuestName = "",
   onClose,
   onConfirm,
   isLoading,
 }: OrderInfoModalProps) {
-  const [guestName, setGuestName] = useState("");
+  const [guestName, setGuestName] = useState(defaultGuestName);
   const [specialInstructions, setSpecialInstructions] = useState("");
   const [step, setStep] = useState<"info" | "confirmation">("info");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -46,7 +48,9 @@ export default function OrderInfoModal({
   };
 
   const subtotal = items.reduce(
-    (sum, item) => sum + item.menuItem.price * item.quantity,
+    (sum, item) =>
+      sum +
+      (Number(item.totalPrice) || (Number(item.menuItem.price) || 0) * item.quantity),
     0,
   );
   const tax = subtotal * 0.1;
@@ -55,23 +59,23 @@ export default function OrderInfoModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-slate-900/40 backdrop-blur-md animate-fade-in p-4 sm:p-6">
+    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-[#1F140E]/45 backdrop-blur-md animate-fade-in p-4 sm:p-6">
       <div
-        className="w-full max-w-lg bg-white/95 backdrop-blur-2xl rounded-[48px] shadow-[0_32px_80px_rgba(0,0,0,0.3)] overflow-hidden animate-slide-in-up border border-white/50 ring-1 ring-slate-900/5"
+        className="w-full max-w-lg bg-[#FFFDF9] rounded-3xl shadow-[0_24px_64px_rgba(124,45,18,0.28)] overflow-hidden animate-slide-in-up border border-orange-200/80"
       >
         {/* Header */}
-        <div className="px-10 py-8 flex justify-between items-center border-b border-slate-100/50 bg-white/50 backdrop-blur-sm">
+        <div className="px-7 py-6 flex justify-between items-center border-b border-orange-200/60 bg-[#FFF8F0]">
           <div className="space-y-1.5">
-            <h2 className="text-2xl font-black text-slate-900 leading-tight tracking-tight">
-              {step === "info" ? "Guest Details" : "Review Batch"}
+            <h2 className="text-xl font-extrabold text-[#1F140E] leading-tight tracking-tight">
+              {step === "info" ? "Guest Details" : "Review Order"}
             </h2>
             <div className="flex items-center gap-2">
-              <div className="px-2 py-0.5 bg-slate-100 rounded-md text-[9px] font-black uppercase tracking-wider text-slate-500">
+              <div className="px-2.5 py-0.5 bg-orange-100 rounded-md text-[10px] font-bold uppercase tracking-wider text-orange-800">
                 {step === "info" ? "Step 1 of 2" : "Step 2 of 2"}
               </div>
-              <div className="h-1 w-12 bg-slate-100 rounded-full overflow-hidden">
+              <div className="h-1.5 w-14 bg-orange-100 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-slate-900 transition-all duration-500 ease-out"
+                  className="h-full bg-orange-600 transition-all duration-300 ease-out"
                   style={{ width: step === "info" ? "50%" : "100%" }}
                 />
               </div>
@@ -79,13 +83,14 @@ export default function OrderInfoModal({
           </div>
           <button
             onClick={onClose}
-            className="w-12 h-12 rounded-[20px] bg-slate-50 text-slate-400 border border-slate-100 flex items-center justify-center shadow-sm hover:bg-slate-900 hover:text-white hover:border-slate-900 transition-all active:scale-90"
+            aria-label="Close modal"
+            className="w-10 h-10 rounded-xl bg-orange-50 text-orange-700 border border-orange-200 flex items-center justify-center hover:bg-orange-600 hover:text-white transition-colors"
           >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M6 18L18 6M6 6l12 12" /></svg>
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" /></svg>
           </button>
         </div>
 
-        <div className="max-h-[65vh] overflow-y-auto px-10 py-10 scrollbar-hide">
+        <div className="max-h-[65vh] overflow-y-auto overscroll-contain px-7 py-6 scrollbar-hidden">
           {step === "info" ? (
             <div className="space-y-10">
               {/* Input Fields Group */}
@@ -93,7 +98,7 @@ export default function OrderInfoModal({
                 {/* Guest Name Section */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between px-1">
-                    <label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">Full Name</label>
+                    <label className="text-[10px] font-black uppercase tracking-[0.2em] text-[#7A6355]">Full Name</label>
                     {errors.guestName && (
                       <span className="text-[9px] font-black text-red-500 uppercase tracking-wider animate-pulse">
                         {errors.guestName}
@@ -131,19 +136,19 @@ export default function OrderInfoModal({
               </div>
 
               {/* Table Status Card */}
-              <div className="p-7 bg-slate-50 rounded-[32px] border border-slate-100 flex items-center justify-between shadow-inner">
-                <div className="flex items-center gap-5">
-                  <div className="w-12 h-12 rounded-[18px] bg-white border border-slate-200 flex items-center justify-center text-2xl shadow-sm">
-                    📍
+              <div className="p-5 bg-slate-50 rounded-2xl border border-slate-200/80 flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="w-11 h-11 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-800 shadow-xs">
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
                   </div>
                   <div>
-                    <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-0.5">Table Status</h4>
-                    <p className="text-base font-black text-slate-900">Table {tableNumber || "Verified"}</p>
+                    <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">Table Session</h4>
+                    <p className="text-base font-extrabold text-slate-900">Table {tableNumber || "Verified"}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 rounded-full border border-emerald-100">
-                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  <span className="text-[9px] font-black text-emerald-600 uppercase tracking-widest">Active</span>
+                <div className="flex items-center gap-2 px-3 py-1 bg-emerald-50 rounded-full border border-emerald-200">
+                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                  <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">Active</span>
                 </div>
               </div>
 
@@ -151,7 +156,7 @@ export default function OrderInfoModal({
               <button
                 onClick={handleNext}
                 disabled={isLoading}
-                className="w-full h-18 bg-slate-900 text-white rounded-[28px] font-black uppercase tracking-[0.2em] text-xs shadow-[0_20px_40px_rgba(0,0,0,0.2)] hover:scale-[1.02] active:scale-95 transition-all duration-300 flex items-center justify-center gap-3 disabled:opacity-50 group"
+                className="w-full py-4 bg-slate-900 hover:bg-slate-800 text-white rounded-2xl font-bold uppercase tracking-wider text-xs shadow-sm active:scale-[0.99] transition-colors flex items-center justify-center gap-3 disabled:opacity-50 group"
               >
                 <span>Review Selection</span>
                 <svg className="w-4 h-4 transition-transform group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -180,8 +185,8 @@ export default function OrderInfoModal({
                           )}
                         </div>
                       </div>
-                      <span className="text-sm font-black text-slate-900 tracking-tight">
-                        ${(item.menuItem.price * item.quantity).toFixed(2)}
+                      <span className="text-sm font-black text-slate-900 tracking-tight tabular-nums">
+                        ${(Number(item.totalPrice) || item.menuItem.price * item.quantity).toFixed(2)}
                       </span>
                     </div>
                   ))}
@@ -189,53 +194,51 @@ export default function OrderInfoModal({
               </div>
 
               {/* Summary Dashboard Card */}
-              <div className="p-8 bg-slate-900 rounded-[40px] text-white space-y-6 relative overflow-hidden shadow-2xl">
-                <div className="absolute top-0 right-0 w-40 h-40 bg-white/5 rounded-full -mr-20 -mt-20 blur-3xl" />
-
-                <div className="space-y-3 opacity-60">
+              <div className="p-6 bg-slate-900 rounded-2xl text-white space-y-5 relative overflow-hidden">
+                <div className="space-y-2.5 text-slate-300">
                   <div className="flex justify-between items-center">
-                    <span className="text-[10px] font-black uppercase tracking-widest">Subtotal</span>
-                    <span className="text-xs font-bold font-mono">${subtotal.toFixed(2)}</span>
+                    <span className="text-xs font-semibold uppercase tracking-wider">Subtotal</span>
+                    <span className="text-xs font-bold tabular-nums">${subtotal.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-[10px] font-black uppercase tracking-widest">Service Tax (10%)</span>
-                    <span className="text-xs font-bold font-mono">${tax.toFixed(2)}</span>
+                    <span className="text-xs font-semibold uppercase tracking-wider">Service Tax (10%)</span>
+                    <span className="text-xs font-bold tabular-nums">${tax.toFixed(2)}</span>
                   </div>
                 </div>
 
-                <div className="pt-6 border-t border-white/10 flex justify-between items-end">
+                <div className="pt-4 border-t border-white/15 flex justify-between items-end">
                   <div>
-                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-400 block mb-1">Total Amount</span>
-                    <h3 className="text-4xl font-black tracking-tighter">${total.toFixed(2)}</h3>
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 block mb-1">Total Amount</span>
+                    <h3 className="text-3xl font-extrabold tracking-tight tabular-nums">${total.toFixed(2)}</h3>
                   </div>
-                  <div className="w-14 h-14 rounded-[22px] bg-white/10 flex items-center justify-center border border-white/10 text-emerald-400">
-                    <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" /></svg>
+                  <div className="w-11 h-11 rounded-xl bg-white/10 flex items-center justify-center border border-white/15 text-emerald-400">
+                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" /></svg>
                   </div>
                 </div>
               </div>
 
               {/* Dual Action Grid */}
-              <div className="flex gap-4">
+              <div className="flex gap-3">
                 <button
                   onClick={() => setStep("info")}
-                  className="flex-1 h-18 rounded-[28px] bg-slate-100 text-[11px] font-black uppercase tracking-widest text-slate-400 hover:bg-slate-900 hover:text-white transition-all active:scale-95"
+                  className="flex-1 py-4 rounded-2xl bg-slate-100 text-xs font-bold uppercase tracking-wider text-slate-700 hover:bg-slate-200 transition-colors"
                 >
                   Edit
                 </button>
                 <button
                   onClick={handleConfirm}
                   disabled={isLoading}
-                  className="flex-[2] h-18 bg-emerald-500 text-white rounded-[28px] font-black uppercase tracking-[0.2em] text-xs shadow-[0_20px_40px_rgba(16,185,129,0.25)] hover:scale-[1.02] active:scale-95 transition-all duration-300 flex items-center justify-center gap-3 disabled:opacity-50"
+                  className="flex-[2] py-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-bold uppercase tracking-wider text-xs shadow-sm transition-colors flex items-center justify-center gap-2.5 disabled:opacity-50"
                 >
                   {isLoading ? (
-                    <div className="flex items-center justify-center gap-3">
-                      <div className="w-5 h-5 border-[3px] border-white/30 border-t-white rounded-full animate-spin" />
-                      <span className="animate-pulse">Processing...</span>
+                    <div className="flex items-center justify-center gap-2.5">
+                      <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <span>Submitting...</span>
                     </div>
                   ) : (
                     <>
-                      <span>Submit Batch</span>
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M13 5l7 7-7 7M5 5l7 7-7 7" /></svg>
+                      <span>Confirm Order</span>
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 5l7 7-7 7M5 5l7 7-7 7" /></svg>
                     </>
                   )}
                 </button>

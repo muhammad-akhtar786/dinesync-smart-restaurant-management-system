@@ -169,6 +169,16 @@ export default function AdminHome() {
       : []),
   ];
 
+  const actionStyles: Record<string, { box: string; icon: string }> = {
+    blue: { box: "bg-sky-100", icon: "text-sky-700" },
+    green: { box: "bg-emerald-100", icon: "text-emerald-700" },
+    indigo: { box: "bg-indigo-100", icon: "text-indigo-700" },
+    amber: { box: "bg-amber-100", icon: "text-amber-700" },
+    teal: { box: "bg-teal-100", icon: "text-teal-700" },
+    purple: { box: "bg-purple-100", icon: "text-purple-700" },
+    orange: { box: "bg-orange-100", icon: "text-orange-700" },
+  };
+
   return (
     <DashboardLayout>
       <TopBar
@@ -179,22 +189,22 @@ export default function AdminHome() {
 
       {/* Live Metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
-        <Card className="p-5">
+        <Card variant="dark" className="p-5">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+              <p className="text-xs font-semibold uppercase tracking-wider text-amber-200/80">
                 Today&apos;s Revenue
               </p>
-              <p className="text-2xl font-bold text-slate-900 mt-1">
+              <p className="text-2xl font-extrabold text-white mt-1 tabular-nums">
                 {metricsLoading && !metrics
                   ? "..."
-                  : `$${(metrics?.todayRevenue ?? 0).toFixed(2)}`}
+                  : `$${(Number(metrics?.todayRevenue ?? 0) || 0).toFixed(2)}`}
               </p>
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-amber-200/75 mt-1 tabular-nums">
                 {metrics?.todayOrdersCount ?? 0} orders today
               </p>
             </div>
-            <div className="p-3 rounded-xl bg-emerald-100 text-emerald-700">
+            <div className="p-3 rounded-xl bg-orange-600/30 text-amber-300 border border-orange-400/30">
               <DollarSign className="w-6 h-6" />
             </div>
           </div>
@@ -203,19 +213,19 @@ export default function AdminHome() {
         <Card className="p-5">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#7A6355]">
                 Active Orders
               </p>
-              <p className="text-2xl font-bold text-slate-900 mt-1">
+              <p className="text-2xl font-extrabold text-[#1F140E] mt-1 tabular-nums">
                 {metricsLoading && !metrics
                   ? "..."
                   : (metrics?.activeOrdersCount ?? 0)}
               </p>
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-[#6B5447] mt-1">
                 In kitchen or awaiting serve
               </p>
             </div>
-            <div className="p-3 rounded-xl bg-blue-100 text-blue-700">
+            <div className="p-3 rounded-xl bg-orange-100 text-orange-700">
               <ShoppingBag className="w-6 h-6" />
             </div>
           </div>
@@ -224,19 +234,19 @@ export default function AdminHome() {
         <Card className="p-5">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#7A6355]">
                 Table Occupancy
               </p>
-              <p className="text-2xl font-bold text-slate-900 mt-1">
+              <p className="text-2xl font-extrabold text-[#1F140E] mt-1 tabular-nums">
                 {metricsLoading && !metrics
                   ? "..."
                   : `${metrics?.tables.occupied ?? 0} / ${metrics?.tables.total ?? 0}`}
               </p>
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-[#6B5447] mt-1">
                 {metrics?.tables.available ?? 0} tables available
               </p>
             </div>
-            <div className="p-3 rounded-xl bg-purple-100 text-purple-700">
+            <div className="p-3 rounded-xl bg-emerald-100 text-emerald-700">
               <Layers className="w-6 h-6" />
             </div>
           </div>
@@ -245,15 +255,15 @@ export default function AdminHome() {
         <Card className="p-5">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#7A6355]">
                 Assistance &amp; Staff
               </p>
-              <p className="text-2xl font-bold text-slate-900 mt-1">
+              <p className="text-2xl font-extrabold text-[#1F140E] mt-1 tabular-nums">
                 {metricsLoading && !metrics
                   ? "..."
                   : (metrics?.pendingAssistanceCount ?? 0)}
               </p>
-              <p className="text-xs text-gray-500 mt-1">
+              <p className="text-xs text-[#6B5447] mt-1">
                 {metrics?.activeStaffCount ?? 0} active staff online
               </p>
             </div>
@@ -265,23 +275,24 @@ export default function AdminHome() {
       </div>
 
       {/* Quick Actions */}
-      <h2 className="text-lg font-bold text-slate-900 mb-4">Quick Actions</h2>
+      <h2 className="text-lg font-extrabold text-[#1F140E] mb-4">Quick Actions</h2>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
         {quickActions.map((action) => {
           const Icon = action.icon;
+          const style = actionStyles[action.color] || actionStyles.orange;
           return (
             <Card
               key={action.title}
-              className="p-6 hover:shadow-lg transition-shadow cursor-pointer"
+              className="p-6 hover:border-orange-300 transition-all cursor-pointer group"
               onClick={() => router.push(action.href)}
             >
               <div className="flex items-center gap-4">
-                <div className={`p-3 rounded-xl bg-${action.color}-100`}>
-                  <Icon className={`w-6 h-6 text-${action.color}-600`} />
+                <div className={`p-3.5 rounded-2xl ${style.box} group-hover:scale-105 transition-transform`}>
+                  <Icon className={`w-6 h-6 ${style.icon}`} />
                 </div>
                 <div>
-                  <h3 className="font-bold text-lg">{action.title}</h3>
-                  <p className="text-gray-600 text-sm">{action.description}</p>
+                  <h3 className="font-bold text-lg text-[#1F140E] group-hover:text-orange-700 transition-colors">{action.title}</h3>
+                  <p className="text-[#5C493E] text-sm">{action.description}</p>
                 </div>
               </div>
             </Card>
@@ -292,39 +303,39 @@ export default function AdminHome() {
       {/* Recent Orders */}
       {metrics && metrics.recentOrders.length > 0 && (
         <Card className="p-6">
-          <h2 className="text-lg font-bold text-slate-900 mb-4">
+          <h2 className="text-lg font-extrabold text-[#1F140E] mb-4">
             Recent Orders
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 text-slate-500">
+              <thead className="border-b border-orange-200/80 text-[#7A6355]">
                 <tr>
-                  <th className="py-2 pr-4 font-semibold">Order</th>
-                  <th className="py-2 pr-4 font-semibold">Table</th>
-                  <th className="py-2 pr-4 font-semibold">Status</th>
-                  <th className="py-2 pr-4 font-semibold">Total</th>
-                  <th className="py-2 font-semibold">Payment</th>
+                  <th className="py-2.5 pr-4 font-semibold">Order</th>
+                  <th className="py-2.5 pr-4 font-semibold">Table</th>
+                  <th className="py-2.5 pr-4 font-semibold">Status</th>
+                  <th className="py-2.5 pr-4 font-semibold">Total</th>
+                  <th className="py-2.5 font-semibold">Payment</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-orange-100">
                 {metrics.recentOrders.map((order) => (
-                  <tr key={order.id}>
-                    <td className="py-3 pr-4 font-medium text-slate-900">
+                  <tr key={order.id} className="hover:bg-orange-50/40 transition-colors">
+                    <td className="py-3 pr-4 font-semibold text-[#1F140E]">
                       {order.orderId}
                     </td>
-                    <td className="py-3 pr-4">{order.tableNumber || "-"}</td>
-                    <td className="py-3 pr-4 uppercase text-xs font-semibold text-slate-600">
+                    <td className="py-3 pr-4 text-[#5C493E]">{order.tableNumber || "-"}</td>
+                    <td className="py-3 pr-4 uppercase text-xs font-bold text-orange-700">
                       {order.status}
                     </td>
-                    <td className="py-3 pr-4 font-semibold">
-                      ${order.total.toFixed(2)}
+                    <td className="py-3 pr-4 font-bold text-[#1F140E] tabular-nums">
+                      ${(Number(order.total) || 0).toFixed(2)}
                     </td>
                     <td className="py-3">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
+                        className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                           order.isPaid
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-amber-50 text-amber-700"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-amber-100 text-amber-800"
                         }`}
                       >
                         {order.isPaid ? "Paid" : "Unpaid"}

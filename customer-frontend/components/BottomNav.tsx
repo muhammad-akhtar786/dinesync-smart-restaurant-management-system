@@ -23,6 +23,11 @@ export default function BottomNav({ token, action }: BottomNavProps) {
   const { getTotalItems } = useCart();
   const totalItems = getTotalItems();
 
+  const validToken =
+    token && token !== "null" && token !== "undefined" ? token : "";
+  const withToken = (path: string) =>
+    validToken ? `${path}?token=${encodeURIComponent(validToken)}` : path;
+
   const isActive = (path: string) => {
     if (path === "/menu") {
       return pathname === "/menu" || pathname.startsWith("/menu/");
@@ -83,27 +88,27 @@ export default function BottomNav({ token, action }: BottomNavProps) {
 
   return (
     <div className="fixed bottom-8 left-1/2 -translate-x-1/2 w-[92%] max-w-md z-50">
-      <div className="bg-slate-900/95 backdrop-blur-2xl border border-white/10 rounded-[32px] shadow-[0_20px_50px_rgba(0,0,0,0.5)] overflow-hidden">
+      <div className="bg-[#23140D]/95 backdrop-blur-2xl border border-orange-300/20 rounded-[32px] shadow-[0_22px_54px_rgba(124,45,18,0.42)] overflow-hidden">
         {/* Priority Action (Checkout/Complete Order) */}
         {action ? (
           <button
             onClick={action.onClick}
             disabled={action.disabled || action.isLoading}
-            className="w-full flex items-center justify-between p-5 bg-white/5 border-b border-white/10 active:bg-white/10 transition-all disabled:opacity-50 group/action"
+            className="w-full flex items-center justify-between p-5 bg-gradient-to-r from-orange-600/30 via-amber-500/15 to-transparent border-b border-orange-300/15 active:bg-orange-600/40 transition-all disabled:opacity-50 group/action"
           >
             <div className="flex items-center gap-4 min-w-0 flex-1">
               {action.count !== undefined && (
-                <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-white ring-1 ring-white/20 group-hover/action:ring-white/40 transition-all font-black text-sm shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-orange-600 flex items-center justify-center text-white ring-1 ring-orange-400/50 shadow-md shadow-orange-600/30 transition-all font-black text-sm shrink-0 tabular-nums">
                   {action.count}
                 </div>
               )}
               <div className="text-left min-w-0">
                 {action.subLabel && (
-                  <h4 className="text-[9px] font-black uppercase tracking-[0.15em] text-white/40 leading-none mb-1.5 truncate">
+                  <h4 className="text-[10px] font-bold uppercase tracking-[0.14em] text-amber-200/80 leading-none mb-1.5 truncate">
                     {action.subLabel}
                   </h4>
                 )}
-                <p className="text-sm font-black text-white tracking-widest uppercase leading-none whitespace-nowrap">
+                <p className="text-sm font-black text-white tracking-wider uppercase leading-none whitespace-nowrap">
                   {action.label}
                 </p>
               </div>
@@ -112,13 +117,13 @@ export default function BottomNav({ token, action }: BottomNavProps) {
             <div className="flex items-center gap-4 shrink-0">
               {action.amount !== undefined && (
                 <div className="text-right">
-                  <h4 className="text-[9px] font-black uppercase tracking-[0.15em] text-white/40 leading-none mb-1.5 whitespace-nowrap">
-                    {action.tax !== undefined ? `Inc. $${action.tax.toFixed(2)} Tax` : 'Total'}
+                  <h4 className="text-[10px] font-bold uppercase tracking-[0.12em] text-amber-200/80 leading-none mb-1.5 whitespace-nowrap">
+                    {action.tax !== undefined ? `Inc. $${(Number(action.tax) || 0).toFixed(2)} Tax` : 'Total'}
                   </h4>
-                  <p className="text-lg font-black text-white leading-none">${action.amount.toFixed(2)}</p>
+                  <p className="text-lg font-black text-amber-300 leading-none tabular-nums">${(Number(action.amount) || 0).toFixed(2)}</p>
                 </div>
               )}
-              <div className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${action.isLoading ? "bg-white/10" : "bg-white text-slate-900 shadow-xl group-hover/action:bg-emerald-400 group-hover/action:text-white"}`}>
+              <div className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${action.isLoading ? "bg-white/10" : "bg-orange-600 text-white shadow-lg shadow-orange-600/30 group-hover/action:bg-emerald-500"}`}>
                 {action.isLoading ? (
                   <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                 ) : (
@@ -133,24 +138,24 @@ export default function BottomNav({ token, action }: BottomNavProps) {
           /* Integrated Cart Summary */
           showCartSummary && (
             <Link
-              href={`/cart?token=${token}`}
-              className="flex items-center justify-between p-4 bg-white/5 border-b border-white/10 active:bg-white/10 transition-colors group/cart"
+              href={withToken("/cart")}
+              className="flex items-center justify-between p-4 bg-gradient-to-r from-orange-600/25 via-amber-500/10 to-transparent border-b border-orange-300/15 active:bg-orange-600/35 transition-colors group/cart"
             >
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center text-white ring-1 ring-white/20 group-hover/cart:ring-white/40 transition-all">
-                  <span className="font-black text-lg">{totalItems}</span>
+                <div className="w-12 h-12 rounded-2xl bg-orange-600 flex items-center justify-center text-white ring-1 ring-orange-400/50 shadow-md shadow-orange-600/25 transition-all">
+                  <span className="font-black text-lg tabular-nums">{totalItems}</span>
                 </div>
                 <div>
-                  <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40 leading-none mb-1">Items in Cart</h4>
+                  <h4 className="text-[10px] font-bold uppercase tracking-[0.16em] text-amber-200/80 leading-none mb-1">Items in Cart</h4>
                   <p className="text-sm font-bold text-white tracking-wide">Review Order</p>
                 </div>
               </div>
               <div className="flex items-center gap-3">
                 <div className="text-right">
-                  <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-white/40 leading-none mb-1">Total Est.</h4>
-                  <p className="text-sm font-black text-white">${totalPrice.toFixed(2)}</p>
+                  <h4 className="text-[10px] font-bold uppercase tracking-[0.16em] text-amber-200/80 leading-none mb-1">Total Est.</h4>
+                  <p className="text-sm font-black text-amber-300 tabular-nums">${(Number(totalPrice) || 0).toFixed(2)}</p>
                 </div>
-                <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/60 group-hover/cart:text-white group-hover/cart:bg-white/20 transition-all">
+                <div className="w-8 h-8 rounded-full bg-orange-500/25 flex items-center justify-center text-amber-200 group-hover/cart:text-white group-hover/cart:bg-orange-600 transition-all">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M9 5l7 7-7 7" />
                   </svg>
@@ -167,25 +172,25 @@ export default function BottomNav({ token, action }: BottomNavProps) {
             return (
               <Link
                 key={item.path}
-                href={`${item.path}?token=${token}`}
-                className={`flex-1 flex flex-col items-center justify-center py-4 relative group transition-all duration-300`}
+                href={withToken(item.path)}
+                aria-label={item.name}
+                className={`flex-1 flex flex-col items-center justify-center py-2.5 gap-1 relative group transition-colors duration-150`}
               >
-                {/* Active Glow */}
-                {active && (
-                  <div className="absolute inset-0 bg-white/5 rounded-2xl blur-md -z-10" />
-                )}
-
                 {/* Icon wrapper */}
-                <div className={`transition-all duration-300 transform ${active ? "text-white -translate-y-1.5 scale-110" : "text-slate-500 group-hover:text-slate-300 scale-100"}`}>
+                <div className={`transition-transform duration-150 ${active ? "text-orange-400 scale-110" : "text-amber-100/65 group-hover:text-amber-100"}`}>
                   {item.icon(active)}
                 </div>
 
+                <span className={`text-[10px] font-bold tracking-wide leading-none ${active ? "text-orange-300" : "text-amber-100/65 group-hover:text-amber-100"}`}>
+                  {item.name}
+                </span>
+
                 {/* Active Indicator */}
-                <div className={`absolute bottom-2 left-1/2 -translate-x-1/2 h-1 w-1 rounded-full bg-white transition-all duration-500 ${active ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2"}`} />
+                <div className={`h-1 w-5 rounded-full bg-orange-500 transition-opacity duration-150 ${active ? "opacity-100" : "opacity-0"}`} />
 
                 {/* Individual Icon Badges (Subtle) */}
                 {item.path === "/cart" && totalItems > 0 && !showCartSummary && (
-                  <div className="absolute top-2 right-1/4 bg-white text-slate-900 text-[8px] font-black rounded-full w-4 h-4 flex items-center justify-center border-2 border-slate-900 ring-1 ring-white/20">
+                  <div className="absolute top-1.5 right-1/4 bg-orange-500 text-white text-[9px] font-black rounded-full w-4 h-4 flex items-center justify-center border-2 border-[#23140D] tabular-nums">
                     {totalItems}
                   </div>
                 )}

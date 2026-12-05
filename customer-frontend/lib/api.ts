@@ -1,4 +1,4 @@
-import { MenuResponse, MenuItem } from "./types";
+import { MenuResponse, MenuItem, Order } from "./types";
 import { getMenuFromCache, setMenuInCache } from "./menu-cache";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
@@ -358,20 +358,28 @@ export const reviewApi = {
       body: JSON.stringify(data),
     }),
 };
+function normalizeStoredToken(value?: string | null): string | undefined {
+  const trimmed = value?.trim();
+  if (!trimmed || trimmed === "null" || trimmed === "undefined") {
+    return undefined;
+  }
+  return trimmed;
+}
+
 function getOrderAuthHeaders(
   authToken?: string,
   tableToken?: string,
 ): Record<string, string> {
   const headers: Record<string, string> = {};
   const resolvedAuthToken =
-    authToken ??
+    normalizeStoredToken(authToken) ??
     (typeof window !== "undefined"
-      ? sessionStorage.getItem("smart_restaurant_auth") || undefined
+      ? normalizeStoredToken(sessionStorage.getItem("smart_restaurant_auth"))
       : undefined);
   const resolvedTableToken =
-    tableToken ??
+    normalizeStoredToken(tableToken) ??
     (typeof window !== "undefined"
-      ? sessionStorage.getItem("smart_restaurant_qr_token") || undefined
+      ? normalizeStoredToken(sessionStorage.getItem("smart_restaurant_qr_token"))
       : undefined);
 
   if (resolvedAuthToken) {
@@ -386,7 +394,7 @@ function getOrderAuthHeaders(
 // Order API
 export const orderApi = {
   createOrder: (data: any, authToken?: string, tableToken?: string) =>
-    apiRequest("/api/orders", {
+    apiRequest<{ success: boolean; data: Order }>("/api/orders", {
       method: "POST",
       headers: getOrderAuthHeaders(authToken, tableToken),
       body: JSON.stringify(data),
@@ -397,13 +405,13 @@ export const orderApi = {
     authToken?: string,
     tableToken?: string,
   ) =>
-    apiRequest(`/api/orders/by-orderId/${orderId}`, {
+    apiRequest<Order>(`/api/orders/by-orderId/${orderId}`, {
       method: "GET",
       headers: getOrderAuthHeaders(authToken, tableToken),
     }),
 
   getOrderById: (id: number, authToken?: string, tableToken?: string) =>
-    apiRequest(`/api/orders/${id}`, {
+    apiRequest<Order>(`/api/orders/${id}`, {
       method: "GET",
       headers: getOrderAuthHeaders(authToken, tableToken),
     }),
@@ -493,6 +501,7 @@ export const vnpayApi = {
       success: boolean;
       message: string;
       orderIds?: string[];
+      customOrderIds?: string[];
     }>(`/api/vnpay/vnpay-return?${queryParams}`, {
       method: "GET",
     }),

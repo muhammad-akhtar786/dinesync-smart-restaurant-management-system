@@ -15,19 +15,19 @@ export const Card: React.FC<CardProps> = ({
   onClick,
   hover = true,
 }) => {
-  const baseClasses = `rounded-[1.75rem] border transition-all duration-300 ${
+  const baseClasses = `rounded-2xl border transition-shadow duration-150 ${
     onClick ? 'cursor-pointer' : ''
   }`;
 
   const variants = {
-    default: `bg-white border-slate-200/10 shadow-md ${
-      hover ? 'hover:shadow-2xl hover:-translate-y-1 hover:scale-[1.005]' : ''
+    default: `bg-white border-orange-200/75 shadow-[0_4px_16px_-4px_rgba(124,45,18,0.06)] ${
+      hover ? 'hover:shadow-[0_12px_28px_-6px_rgba(194,65,12,0.12)]' : ''
     }`,
-    dark: `bg-slate-800 text-white border-none shadow-md ${
-      hover ? 'hover:shadow-2xl hover:-translate-y-1 hover:scale-[1.005]' : ''
+    dark: `bg-[#23140D] text-white border-[#3D2418] shadow-[0_10px_28px_-6px_rgba(67,20,7,0.32)] ${
+      hover ? 'hover:shadow-[0_16px_34px_-6px_rgba(67,20,7,0.4)]' : ''
     }`,
-    vip: `bg-white border-slate-200/10 shadow-md ring-4 ring-orange-50/50 ${
-      hover ? 'hover:shadow-2xl hover:-translate-y-1 hover:scale-[1.005]' : ''
+    vip: `bg-white border-amber-300 shadow-[0_4px_16px_-4px_rgba(217,119,6,0.1)] ring-2 ring-amber-100 ${
+      hover ? 'hover:shadow-[0_12px_28px_-6px_rgba(217,119,6,0.18)]' : ''
     }`,
   };
 

@@ -139,24 +139,31 @@ export class OrderAuthGuard implements CanActivate {
     }
   }
 
+  private normalizeTableToken(value?: string): string | undefined {
+    const trimmed = value?.trim();
+    if (!trimmed || trimmed === 'null' || trimmed === 'undefined') {
+      return undefined;
+    }
+    return trimmed;
+  }
+
   private extractTableToken(
     request: AuthenticatedOrderRequest,
   ): string | undefined {
     const headerValue = request.headers['x-table-token'];
-    if (typeof headerValue === 'string' && headerValue.trim().length > 0) {
-      return headerValue.trim();
+    if (typeof headerValue === 'string') {
+      const normalized = this.normalizeTableToken(headerValue);
+      if (normalized) return normalized;
     }
-    if (
-      Array.isArray(headerValue) &&
-      headerValue.length > 0 &&
-      headerValue[0].trim().length > 0
-    ) {
-      return headerValue[0].trim();
+    if (Array.isArray(headerValue) && headerValue.length > 0) {
+      const normalized = this.normalizeTableToken(headerValue[0]);
+      if (normalized) return normalized;
     }
 
     const queryToken = request.query?.token;
-    if (typeof queryToken === 'string' && queryToken.trim().length > 0) {
-      return queryToken.trim();
+    if (typeof queryToken === 'string') {
+      const normalized = this.normalizeTableToken(queryToken);
+      if (normalized) return normalized;
     }
 
     return undefined;

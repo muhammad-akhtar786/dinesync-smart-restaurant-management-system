@@ -28,6 +28,12 @@ node_modules
 
 frontend/.env
 backend/.env
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.log
 customer-frontend-draft
 .idea
 .github

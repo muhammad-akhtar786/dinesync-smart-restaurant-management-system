@@ -1,11 +1,13 @@
 import {
   Injectable,
+  Inject,
   NotFoundException,
   ConflictException,
   ForbiddenException,
   BadRequestException,
   Logger,
   Optional,
+  forwardRef,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In, Not, IsNull } from 'typeorm';
@@ -29,6 +31,7 @@ export class OrderService {
     private readonly tableRepository: Repository<Table>,
     @InjectRepository(MenuItem)
     private readonly menuItemRepository: Repository<MenuItem>,
+    @Inject(forwardRef(() => OrderGateway))
     private readonly orderGateway: OrderGateway,
     @Optional()
     private readonly notificationsService?: NotificationsService,

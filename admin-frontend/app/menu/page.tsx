@@ -4,7 +4,7 @@ import React, { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { DashboardLayout, TopBar } from "@/shared/components/layout";
 import { Card } from "@/shared/components/ui";
-import { Grid3x3, UtensilsCrossed, Settings2 } from "lucide-react";
+import { Grid3x3, UtensilsCrossed, Settings2, Lightbulb } from "lucide-react";
 import { useAuth } from "@/shared/components/auth/AuthContext";
 
 export default function MenuPage() {
@@ -35,21 +35,21 @@ export default function MenuPage() {
       description: "Organize your menu into categories",
       icon: Grid3x3,
       href: "/menu/categories",
-      color: "purple",
+      iconWrap: "bg-purple-100 text-purple-700",
     },
     {
       title: "Menu Items",
       description: "Add and manage menu items, photos, and pricing",
       icon: UtensilsCrossed,
       href: "/menu/items",
-      color: "blue",
+      iconWrap: "bg-orange-100 text-orange-700",
     },
     {
       title: "Modifier Groups",
       description: "Create customization options (size, toppings, etc.)",
       icon: Settings2,
       href: "/menu/modifiers",
-      color: "green",
+      iconWrap: "bg-emerald-100 text-emerald-700",
     },
   ];
 
@@ -62,11 +62,11 @@ export default function MenuPage() {
       />
 
       {/* Info Card */}
-      <Card className="p-6 bg-slate-700">
-        <h2 className="text-2xl font-extrabold mb-2">
+      <Card variant="dark" hover={false} className="p-6">
+        <h2 className="text-2xl font-extrabold text-white mb-2">
           Welcome to Menu Management
         </h2>
-        <p className="text-gray-400 text-sm font-medium">
+        <p className="text-amber-100/80 text-sm font-medium">
           Organize your menu, add items, upload photos, and create customization
           options. Select a section below to get started.
         </p>
@@ -74,7 +74,7 @@ export default function MenuPage() {
 
       {/* Menu Sections Grid */}
       <div className="flex-1 overflow-y-auto min-h-0 pr-2 pb-4">
-        <h3 className="text-lg font-bold text-gray-900 mb-4 px-1">
+        <h3 className="text-lg font-bold text-[#1F140E] mb-4 px-1">
           Menu Sections
         </h3>
 
@@ -84,18 +84,18 @@ export default function MenuPage() {
             return (
               <Card
                 key={section.href}
-                className="p-8 cursor-pointer group hover:shadow-2xl transition-all duration-300"
+                className="p-8 cursor-pointer group hover:border-orange-300 transition-all duration-200"
                 onClick={() => router.push(section.href)}
               >
                 <div
-                  className={`w-16 h-16 rounded-2xl bg-${section.color}-100 text-${section.color}-600 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform`}
+                  className={`w-16 h-16 rounded-2xl ${section.iconWrap} flex items-center justify-center mb-6 group-hover:scale-105 transition-transform`}
                 >
                   <Icon className="w-8 h-8" />
                 </div>
-                <h3 className="text-xl font-bold text-gray-900 mb-2">
+                <h3 className="text-xl font-bold text-[#1F140E] mb-2">
                   {section.title}
                 </h3>
-                <p className="text-sm text-gray-500 font-medium">
+                <p className="text-sm text-[#5C493E] font-medium">
                   {section.description}
                 </p>
               </Card>
@@ -104,11 +104,12 @@ export default function MenuPage() {
         </div>
 
         {/* Quick Tips */}
-        <div className="mt-8 bg-blue-50 border border-blue-100 rounded-2xl p-6">
-          <h4 className="text-sm font-bold text-blue-900 mb-3">
-            💡 Quick Tips
+        <div className="mt-8 bg-amber-50 border border-amber-200 rounded-2xl p-6">
+          <h4 className="text-sm font-bold text-amber-950 mb-3 flex items-center gap-2">
+            <Lightbulb className="w-4 h-4 text-amber-600" />
+            <span>Quick Tips</span>
           </h4>
-          <ul className="space-y-2 text-sm text-blue-700">
+          <ul className="space-y-2 text-sm text-amber-900">
             <li className="flex items-start gap-2">
               <span className="font-bold">1.</span>
               <span>

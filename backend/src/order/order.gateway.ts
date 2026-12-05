@@ -1,9 +1,11 @@
 import {
   ForbiddenException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
   UnauthorizedException,
+  forwardRef,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -79,6 +81,7 @@ export class OrderGateway implements OnGatewayConnection, OnGatewayDisconnect {
     private readonly userRepository: Repository<Users>,
     @InjectRepository(Customer)
     private readonly customerRepository: Repository<Customer>,
+    @Inject(forwardRef(() => OrderService))
     private readonly orderService: OrderService,
     private readonly tableService: TableService,
     configService: ConfigService,
